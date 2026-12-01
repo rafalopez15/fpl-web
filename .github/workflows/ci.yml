@@ -214,15 +214,13 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run end-to-end tests
         # Builds the app and runs it against the stand-in fplAPI in e2e/fplapi.ts.
-        id: e2e
+        # The log is for the summary when Playwright fails before writing its report.
         run: |
           set -o pipefail
           npm run e2e 2>&1 | tee e2e.log
       - name: Summarize the end-to-end tests
         if: always()
-        env:
-          OUTCOME: ${{ steps.e2e.outcome }}
-        run: node .github/scripts/summarize-log.mjs "End-to-end tests" "$OUTCOME" e2e.log e2e-summary.md
+        run: node .github/scripts/summarize-e2e.mjs e2e-results.json e2e.log e2e-summary.md
       - name: Upload the summary for the PR comment
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

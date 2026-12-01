@@ -8,7 +8,14 @@ export default defineConfig({
   testDir: "e2e",
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  // The JSON report is for the CI comment.
+  reporter: process.env.CI
+    ? [
+        ["list"],
+        ["html", { open: "never" }],
+        ["json", { outputFile: "e2e-results.json" }],
+      ]
+    : "list",
   use: { baseURL: APP, trace: "retain-on-failure" },
   projects: [
     {
