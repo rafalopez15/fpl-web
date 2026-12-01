@@ -1,5 +1,35 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { readResults, toMarkdown } from "./summarize-e2e.mjs";
+import {
+  errorLine,
+  readReport,
+  readResults,
+  toMarkdown,
+} from "./summarize-e2e.mjs";
+
+describe("readReport", () => {
+  it("is null for a report cut off mid-write, or none", () => {
+    const path = join(mkdtempSync(join(tmpdir(), "e2e-")), "report.json");
+    expect(readReport(path)).toBeNull();
+    writeFileSync(path, '{"suites": [');
+    expect(readReport(path)).toBeNull();
+    writeFileSync(path, '{"suites": []}');
+    expect(readReport(path)).toEqual({ suites: [] });
+  });
+});
+
+describe("errorLine", () => {
+  it("uses the thrown value when it isn't an Error", () => {
+    expect(errorLine({ value: "boom" })).toBe("boom");
+  });
+
+  it("falls back to the stack, and to nothing", () => {
+    expect(errorLine({ stack: "Error: x\n    at y" })).toBe("Error: x");
+    expect(errorLine(undefined)).toBe("");
+  });
+});
 
 const result = (status, message) => ({
   status,

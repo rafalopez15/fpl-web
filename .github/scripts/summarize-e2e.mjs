@@ -1,10 +1,17 @@
 // Summarizes Playwright's JSON report in the job log, step summary and PR comment.
-// Without a report (the build or a web server failed first), shows the end of the log.
+// Without a usable report (the build or a web server failed first, or the run was
+// cut off), summarizes the log like summarize-log.mjs.
 //
-//     node summarize-e2e.mjs e2e-results.json e2e.log [e2e-summary.md]
+//     node summarize-e2e.mjs success|failure e2e-results.json e2e.log [e2e-summary.md]
 import { existsSync, readFileSync } from "node:fs";
 import { toMarkdown as logMarkdown } from "./summarize-log.mjs";
-import { cell, firstLine, readJson, writeMarkdown } from "./summary-output.mjs";
+import {
+  cell,
+  firstLine,
+  readJson,
+  stripColors,
+  writeMarkdown,
+} from "./summary-output.mjs";
 
 const TITLE = "End-to-end tests";
 const ICONS = { passed: "✅", failed: "❌", flaky: "⚠️", skipped: "⏭️" };
@@ -15,11 +22,19 @@ const STATUS = {
   skipped: "skipped",
 };
 
-function errorLine(test) {
-  const errors = test.results.flatMap((result) => result.errors ?? []);
-  const message = errors.at(-1)?.message ?? "";
-  // Strips terminal colors.
-  return firstLine(message.replace(/\x1b\[[0-9;]*m/g, "").trim());
+// value is set instead of message when a test throws something that isn't an Error.
+export function errorLine(error) {
+  const text = error?.message ?? error?.value ?? error?.stack;
+  return firstLine(stripColors(text).trim());
+}
+
+// Null when the report is missing or was cut off mid-write.
+export function readReport(path) {
+  try {
+    return readJson(path);
+  } catch {
+    return null;
+  }
 }
 
 function* specs(suite, titles = []) {
@@ -39,7 +54,10 @@ export function readResults(report) {
       for (const test of spec.tests) {
         const status = STATUS[test.status] ?? "failed";
         runs[test.projectName] = status;
-        if (status === "failed") errors[test.projectName] = errorLine(test);
+        if (status === "failed") {
+          const failed = test.results.flatMap((result) => result.errors ?? []);
+          errors[test.projectName] = errorLine(failed.at(-1));
+        }
       }
       tests.push({
         name: `${spec.file}:${spec.line} › ${titles.join(" › ")}`,
@@ -52,9 +70,7 @@ export function readResults(report) {
   for (const test of tests) {
     for (const status of Object.values(test.runs)) counts[status] += 1;
   }
-  const outside = (report.errors ?? []).map((error) =>
-    firstLine(String(error.message ?? "").replace(/\x1b\[[0-9;]*m/g, "")),
-  );
+  const outside = (report.errors ?? []).map(errorLine);
   return { projects, tests, counts, outside };
 }
 
@@ -121,9 +137,8 @@ export function toMarkdown(results) {
 }
 
 function main() {
-  const [reportPath = "e2e-results.json", logPath = "e2e.log", markdownPath] =
-    process.argv.slice(2);
-  const report = readJson(reportPath);
+  const [outcome, reportPath, logPath, markdownPath] = process.argv.slice(2);
+  const report = readReport(reportPath);
   if (report && report.suites.length) {
     const results = readResults(report);
     console.log(
@@ -134,14 +149,12 @@ function main() {
     writeMarkdown(toMarkdown(results), markdownPath);
     return;
   }
-  if (!existsSync(logPath)) {
+  if (outcome !== "success" && !existsSync(logPath)) {
     writeMarkdown(`## ⚠️ ${TITLE} didn't run\n`, markdownPath);
     return;
   }
-  writeMarkdown(
-    logMarkdown(TITLE, "failure", readFileSync(logPath, "utf8")),
-    markdownPath,
-  );
+  const log = existsSync(logPath) ? readFileSync(logPath, "utf8") : "";
+  writeMarkdown(logMarkdown(TITLE, outcome, log), markdownPath);
 }
 
 if (import.meta.main) main();
