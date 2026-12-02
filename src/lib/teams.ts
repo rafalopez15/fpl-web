@@ -107,8 +107,12 @@ export function teamSummary(team: Team): string {
   return parts.length ? parts.join(" · ") : `ID ${team.id}`;
 }
 
-// A dash for what FPL hasn't got yet, e.g. a new team's rank.
-export function teamStats(team: Team): { label: string; value: string }[] {
+// A dash for what FPL hasn't got yet, e.g. a new team's rank. live marks the
+// gameweek's points while they can still change.
+export function teamStats(
+  team: Team,
+  live = false,
+): { label: string; value: string; live?: boolean }[] {
   const value = (n: number | null | undefined) =>
     n == null ? "–" : number.format(n);
   return [
@@ -117,6 +121,7 @@ export function teamStats(team: Team): { label: string; value: string }[] {
     {
       label: team.current_event ? `GW${team.current_event} points` : "Gameweek",
       value: value(team.summary_event_points),
+      ...(live && team.summary_event_points != null && { live }),
     },
   ];
 }

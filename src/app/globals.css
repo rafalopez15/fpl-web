@@ -901,10 +901,19 @@ summary:focus-visible {
 }
 
 .team-stats dd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0.125rem 0 0;
   font-size: 1.125rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+/* As tall as the number beside it. */
+.team-stats .pill.live {
+  align-self: stretch;
+  padding-block: 0;
 }
 
 .leagues-section h2 {

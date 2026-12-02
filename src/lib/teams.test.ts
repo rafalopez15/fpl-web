@@ -156,6 +156,17 @@ describe("the team card", () => {
     ]);
   });
 
+  it("marks the gameweek's points live, unless there are none", () => {
+    expect(teamStats(team, true)[2]).toEqual({
+      label: "GW9 points",
+      value: "71",
+      live: true,
+    });
+    expect(teamStats({ ...team, summary_event_points: null }, true)[2]).toEqual(
+      { label: "GW9 points", value: "–" },
+    );
+  });
+
   it("dashes what FPL hasn't got yet", () => {
     expect(teamStats({ id: 1, name: "New", leagues: [] })).toEqual([
       { label: "Points", value: "–" },
