@@ -430,6 +430,14 @@ summary:focus-visible {
   font-weight: 600;
 }
 
+.standings tbody tr.your-row {
+  background: var(--your-row);
+}
+
+.your-rank {
+  margin: 0.25rem 0 0;
+}
+
 .standings.placeholder .bar {
   display: block;
   width: 70%;
@@ -841,6 +849,59 @@ summary:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+.leagues-section h2 {
+  font-size: 1.125rem;
+  margin: 0.5rem 0;
+}
+
+.team-leagues {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.team-leagues li + li {
+  border-top: 1px solid var(--border);
+}
+
+.team-leagues a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding: 0 1rem;
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* Inside the link: the list's overflow: hidden would clip it. */
+.team-leagues a:focus-visible,
+.joined-list a:focus-visible {
+  outline-offset: -2px;
+}
+
+.team-leagues .team-name {
+  min-width: 0;
+}
+
+.league-rank {
+  flex-shrink: 0;
+  color: var(--secondary-text);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.league-rank svg {
+  margin-right: 0.25rem;
+  vertical-align: -2px;
+}
+
 .placeholder-section h2 {
   font-size: 1.125rem;
   margin: 0.5rem 0 0;
@@ -931,8 +992,10 @@ summary:focus-visible {
 
   .nav-link:hover,
   .view-switch a:not([aria-current="page"]):hover,
-  .standings tbody tr:hover,
-  .joined-list li:hover {
+  /* Your row keeps its tint: the tint says which row is yours. */
+  .standings tbody tr:not(.your-row):hover,
+  .joined-list li:hover,
+  .team-leagues li:hover {
     background: var(--raised);
   }
 

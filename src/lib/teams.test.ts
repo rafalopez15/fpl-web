@@ -2,12 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FPL_DOWN, TEAM_NOT_FOUND } from "@/lib/states";
 import {
   findTeam,
+  findYourLeague,
   getTeam,
+  leagueRankLabel,
+  leagueSections,
   lookUpTeam,
   NOT_REACHED,
   parseTeamId,
   parseTeamInput,
   type Team,
+  type TeamLeague,
   teamLabel,
   teamStats,
   teamSummary,
@@ -237,5 +241,79 @@ describe("lookUpTeam", () => {
       message: NOT_REACHED,
       warning: true,
     });
+  });
+});
+
+const fpldev: TeamLeague = {
+  id: 5508,
+  name: "FPLDev",
+  kind: "invitational",
+  size: 3,
+  rank: 1,
+  last_rank: 2,
+};
+const overall: TeamLeague = {
+  id: 314,
+  name: "Overall",
+  kind: "system",
+  size: 11_203_456,
+  rank: 1_860_432,
+  last_rank: 1_900_000,
+};
+const work: TeamLeague = { ...fpldev, id: 77, name: "Work", size: 40 };
+
+describe("leagueSections", () => {
+  it("puts invitational leagues first, then general ones, each in fplAPI's order", () => {
+    const sections = leagueSections({
+      ...team,
+      leagues: [overall, fpldev, work],
+    });
+    expect(sections.map((s) => [s.title, s.leagues])).toEqual([
+      ["Leagues", [fpldev, work]],
+      ["General leagues", [overall]],
+    ]);
+  });
+
+  it("leaves out a section with no leagues", () => {
+    const sections = leagueSections({ ...team, leagues: [overall] });
+    expect(sections.map((s) => s.title)).toEqual(["General leagues"]);
+  });
+});
+
+describe("leagueRankLabel", () => {
+  it("says the number is a rank", () => {
+    expect(leagueRankLabel(1_234)).toBe("rank 1,234");
+  });
+
+  it("says when FPL hasn't ranked the team", () => {
+    expect(leagueRankLabel(null)).toBe("not ranked yet");
+    expect(leagueRankLabel(0)).toBe("not ranked yet");
+  });
+});
+
+describe("findYourLeague", () => {
+  it("finds the remembered team's place in the league", async () => {
+    respond(200, { ...team, leagues: [fpldev, overall] });
+    await expect(findYourLeague(123456, 314)).resolves.toEqual(overall);
+  });
+
+  it("is null without a remembered team, without asking fplAPI", async () => {
+    const fetch = respond(200, team);
+    await expect(findYourLeague(null, 314)).resolves.toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("is null when the team isn't in the league", async () => {
+    respond(200, { ...team, leagues: [fpldev] });
+    await expect(findYourLeague(123456, 314)).resolves.toBeNull();
+  });
+
+  it("is null when fplAPI can't say, so the standings still show", async () => {
+    respond(404);
+    await expect(findYourLeague(123456, 314)).resolves.toBeNull();
+    respond(503);
+    await expect(findYourLeague(123456, 314)).resolves.toBeNull();
+    respond(500);
+    await expect(findYourLeague(123456, 314)).resolves.toBeNull();
   });
 });

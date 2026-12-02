@@ -45,6 +45,36 @@ test("shows the standings, with teams that joined apart", async ({ page }) => {
   await expect(joined).toContainText("Ranked after FPL's next update.");
 });
 
+test("shows your rank and your row, with your team remembered", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await context.addCookies([{ name: "team", value: "123456", url: baseURL }]);
+  await page.goto("/leagues/5508/standings");
+  await expect(main(page).locator(".your-rank")).toHaveText("Your rank 1 of 3");
+  const yours = main(page).getByRole("row", { name: /VARiables/ });
+  await expect(yours).toHaveClass("your-row");
+  await expect(yours.getByRole("link")).toHaveAccessibleName(
+    /^VARiables\s*, your team$/,
+  );
+  await expect(main(page).locator("tr.your-row")).toHaveCount(1);
+
+  // Outside the top 50: the rank comes from the team, and no row is tinted.
+  await page.goto("/leagues/5510/standings");
+  await expect(main(page).locator(".your-rank")).toHaveText(
+    "Your rank 1,234 of 60,000",
+  );
+  await expect(main(page).locator("tr.your-row")).toHaveCount(0);
+});
+
+test("shows only the standings without a remembered team", async ({ page }) => {
+  await page.goto("/leagues/5508/standings");
+  await expect(heading(page)).toHaveText("FPLDev");
+  await expect(main(page).getByText("Your rank")).toHaveCount(0);
+  await expect(main(page).locator("tr.your-row")).toHaveCount(0);
+});
+
 test("opens a team's page from anywhere in its row", async ({ page }) => {
   await page.goto("/leagues/5508/standings");
   await main(page)

@@ -1,5 +1,6 @@
 import type { components } from "@/lib/fplapi/schema";
 import type { League } from "@/lib/leagues";
+import type { TeamLeague } from "@/lib/teams";
 
 export type Standing = components["schemas"]["Standing"];
 
@@ -35,8 +36,10 @@ export const STANDINGS_COLUMNS = {
 
 // Places moved since the last gameweek, positive for up. Null when either rank is
 // missing or 0, FPL's "not ranked yet".
-export function rankChange(standing: Standing): number | null {
-  const { rank, last_rank } = standing;
+export function rankChange({
+  rank,
+  last_rank,
+}: Pick<Standing, "rank" | "last_rank">): number | null {
   if (!rank || !last_rank) return null;
   return last_rank - rank;
 }
@@ -50,6 +53,32 @@ export function rankChangeText(change: number | null): string | null {
   if (!change) return null;
   const places = Math.abs(change);
   return `${change > 0 ? "up" : "down"} ${places} place${places === 1 ? "" : "s"}`;
+}
+
+export const YOUR_RANK = "Your rank";
+export const YOUR_TEAM = "your team";
+
+// en-US for "1.86M": en-GB writes "1.86m".
+const compact = new Intl.NumberFormat("en-US", {
+  notation: "compact",
+  maximumSignificantDigits: 3,
+});
+
+// Whole below 100K, so a mini-league's rank reads as on the team page.
+function shortNumber(n: number): string {
+  return n < 100_000 ? rankText(n) : compact.format(n);
+}
+
+// "1.86M of 11.2M", or null before FPL has ranked the team. In the top 50 the rank
+// is the team's row, which FPL and the CDN can update apart from the team's leagues.
+export function yourRankText(
+  yours: Pick<TeamLeague, "rank" | "size"> | null,
+  row?: Pick<Standing, "rank">,
+): string | null {
+  const rank = row ? row.rank : yours?.rank;
+  if (!yours || !rank) return null;
+  const text = shortNumber(rank);
+  return yours.size ? `${text} of ${shortNumber(yours.size)}` : text;
 }
 
 export function pointsText(points: number | null | undefined): string {

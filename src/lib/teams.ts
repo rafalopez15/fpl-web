@@ -3,6 +3,7 @@ import { cache } from "react";
 import { fplapi } from "@/lib/fplapi/client";
 import type { components } from "@/lib/fplapi/schema";
 import { parseFplPath, parseLeagueId } from "@/lib/league-id";
+import { rankText } from "@/lib/standings";
 import { FPL_DOWN, TEAM_NOT_FOUND } from "@/lib/states";
 
 // fplAPI calls a team a manager.
@@ -43,6 +44,43 @@ export async function getTeam(id: number): Promise<TeamResult> {
   if (!data)
     throw new Error(`fplAPI returned ${response.status} for team ${id}`);
   return { kind: "ok", team: data };
+}
+
+export type TeamLeague = components["schemas"]["League"];
+
+const SECTIONS = [
+  { kind: "invitational", title: "Leagues" },
+  { kind: "system", title: "General leagues" },
+] as const;
+
+// In fplAPI's order within each section; an empty section is left out.
+export function leagueSections(team: Team) {
+  return SECTIONS.map(({ kind, title }) => ({
+    kind,
+    title,
+    leagues: team.leagues.filter((l) => l.kind === kind),
+  })).filter((s) => s.leagues.length > 0);
+}
+
+// For screen readers beside the visible rank or "–".
+export function leagueRankLabel(rank: number | null | undefined): string {
+  return rank ? `rank ${rankText(rank)}` : "not ranked yet";
+}
+
+// The remembered team's place in a league, or null when there's none to show. The
+// standings work without it, so fplAPI failing is null too.
+export async function findYourLeague(
+  teamId: number | null,
+  leagueId: number,
+): Promise<TeamLeague | null> {
+  if (teamId === null) return null;
+  try {
+    const result = await getTeam(teamId);
+    if (result.kind !== "ok") return null;
+    return result.team.leagues.find((l) => l.id === leagueId) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 // Once per request, for the page and its metadata.
