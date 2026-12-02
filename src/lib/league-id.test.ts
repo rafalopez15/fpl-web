@@ -3,6 +3,7 @@ import {
   MAX_LEAGUE_ID,
   parseLeagueId,
   openLeagueTarget,
+  parseFplPath,
   parseLeagueInput,
 } from "@/lib/league-id";
 
@@ -31,6 +32,24 @@ describe("parseLeagueId", () => {
     ["an empty string", ""],
   ])("rejects %s", (_, raw) => {
     expect(parseLeagueId(raw)).toBeNull();
+  });
+});
+
+describe("parseFplPath", () => {
+  it.each([
+    ["fantasy.premierleague.com/en/leagues/314", "/leagues/314"],
+    ["https://fantasy.premierleague.com/leagues/314", "/leagues/314"],
+    ["fantasy.premierleague.com/en", "/en"],
+    ["fantasy.premierleague.com/en-gb/leagues/314", "/en-gb/leagues/314"],
+  ])("reads %j as %j", (input, path) => {
+    expect(parseFplPath(input)).toBe(path);
+  });
+
+  it.each([
+    ["another site", "https://example.com/en/leagues/314"],
+    ["something that isn't a URL", "https://"],
+  ])("rejects %s", (_, input) => {
+    expect(parseFplPath(input)).toBeNull();
   });
 });
 

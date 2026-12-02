@@ -92,7 +92,7 @@ export const LINK = {
   blurb:
     "See your team here and open it from Your team. Linking is kept in this browser; you don't need to sign in.",
   field: "Manager ID",
-  hint: "On the FPL website, open your team's Points page. Your ID is the number after /entry/ in the address, e.g. fantasy.premierleague.com/entry/1234567/event/9.",
+  hint: "On the FPL website, open your team's Points page. Your ID is the number after /entry/ in the address, e.g. fantasy.premierleague.com/en/entry/1234567/event/9.",
   find: "Find team",
   finding: "Finding…",
   question: "Is this your team?",

@@ -13,7 +13,8 @@ const FPL_HOSTS = new Set([
   "www.fantasy.premierleague.com",
 ]);
 
-// The path of an FPL link, with or without https://, minus a language such as /en.
+// The path of an FPL link, with or without https://, minus a two-letter language
+// such as /en. Region codes like /en-gb aren't stripped.
 export function parseFplPath(text: string): string | null {
   let url: URL;
   try {
@@ -31,7 +32,7 @@ export type LeagueInput =
   | { kind: "invalid" };
 
 // What someone types in "Your mini-league": a league number, or an FPL league link
-// such as fantasy.premierleague.com/leagues/314/standings/c, with or without https://.
+// such as fantasy.premierleague.com/en/leagues/314/standings/c, with or without https://.
 // Head-to-head links are told apart: fplAPI answers 404 for those leagues.
 export function parseLeagueInput(input: string): LeagueInput {
   const text = input.trim();
