@@ -100,7 +100,11 @@ const STAND_IN = `http://localhost:${process.env.FIXTURE_PORT ?? 4010}`;
 const FPLDEV = 5508;
 const ARRIVING = 5509;
 const BIG = 5510;
+const LIVE = 5511;
 const FLAKY = 5600;
+
+const gameweekBar = (page: Page) =>
+  page.getByRole("navigation", { name: "Gameweek" });
 
 const card = (page: Page, team: string | RegExp) =>
   main(page).getByRole("listitem").filter({ hasText: team });
@@ -150,9 +154,28 @@ test("steps back a gameweek and forward to the latest", async ({ page }) => {
   );
 });
 
+test("shows each team's gameweek points and season total", async ({ page }) => {
+  await page.goto(`/leagues/${FPLDEV}`);
+  const varTeam = card(page, "VARiables");
+  await expect(varTeam).toContainText("64 pts");
+  await expect(varTeam).toContainText("Total 140");
+  await expect(gameweekBar(page)).not.toContainText("Live");
+
+  await page.goto(`/leagues/${FPLDEV}/gameweeks/1`);
+  await expect(card(page, "VARiables")).toContainText("47 pts");
+  await expect(card(page, "Expected Toulouse")).toContainText("39 pts");
+});
+
+test("marks the gameweek live while points can change", async ({ page }) => {
+  await page.goto(`/leagues/${LIVE}`);
+  await expect(card(page, "Expected Toulouse")).toContainText("71 pts");
+  await expect(gameweekBar(page)).toContainText("Gameweek 2Live");
+});
+
 test("marks a team that joined after the gameweek", async ({ page }) => {
   await page.goto(`/leagues/${FPLDEV}`);
   await expect(card(page, "Late Arrivals")).toContainText("New to the league");
+  await expect(card(page, "Late Arrivals")).not.toContainText("pts");
   await expect(card(page, "Late Arrivals")).toContainText(
     "Joined after this gameweek",
   );
@@ -164,6 +187,7 @@ test("shows which teams' moves are still arriving", async ({ page }) => {
   await expect(card(page, "Expected Toulouse")).toContainText(
     "Moves arriving within the hour",
   );
+  await expect(card(page, "Expected Toulouse")).not.toContainText("pts");
   await expect(card(page, "VARiables")).toContainText("1 transfer");
   await expect(main(page).getByText("Moves arriving")).toHaveCount(1);
 });

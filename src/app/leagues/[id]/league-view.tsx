@@ -3,7 +3,12 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { activityNotice, getActivity } from "@/lib/activity";
-import { formatDeadline, gameweekPath, getDeadline } from "@/lib/gameweeks";
+import {
+  formatDeadline,
+  gameweekPath,
+  getDeadline,
+  LIVE,
+} from "@/lib/gameweeks";
 import { resolveLeaguePage } from "@/lib/league-page";
 import {
   ARRIVING,
@@ -16,11 +21,13 @@ import {
   pointsLabel,
   STANDINGS_ORDER,
   teamCount,
+  TOTAL,
   transferCount,
 } from "@/lib/moves";
 import { SITE_NAME } from "@/lib/pages";
 import { getPlayerNames } from "@/lib/players";
 import { shareDescription, shareTitle } from "@/lib/share";
+import { pointsText } from "@/lib/standings";
 import {
   CardToggle,
   Collapsible,
@@ -88,6 +95,7 @@ async function League({ params }: { params: Params }) {
           event={event}
           latest={latest}
           deadline={deadline}
+          live={cards.some((c) => c.live)}
         />
       )}
       <main className="league">
@@ -101,7 +109,13 @@ async function League({ params }: { params: Params }) {
         <ViewSwitch leagueId={league.id} current="moves" />
         <div className="list-controls">
           <span className="muted small">{STANDINGS_ORDER}</span>
-          {collapsible.length > 0 && <CollapseAllButton />}
+          <div className="list-controls-end">
+            {collapsible.length > 0 && <CollapseAllButton />}
+            {/* Each card names its total for screen readers. */}
+            <span className="muted small total-heading" aria-hidden="true">
+              {TOTAL}
+            </span>
+          </div>
         </div>
         {notice && <p className="notice">{notice}</p>}
         <ol className="cards">
@@ -120,11 +134,14 @@ function GameweekBar({
   event,
   latest,
   deadline,
+  live,
 }: {
   leagueId: number;
   event: number;
   latest: number;
   deadline: string | null;
+  // Some team's points for the gameweek can still change.
+  live: boolean;
 }) {
   return (
     <div className="gameweek-bar">
@@ -143,7 +160,15 @@ function GameweekBar({
           </span>
         )}
         <div className="stepper-current" aria-current="page">
-          <span className="stepper-title">Gameweek {event}</span>
+          <span className="stepper-title">
+            Gameweek {event}
+            {live && (
+              <span className="pill live">
+                <span className="dot" aria-hidden="true" />
+                {LIVE}
+              </span>
+            )}
+          </span>
           {deadline && (
             <span className="muted small">{formatDeadline(deadline)}</span>
           )}
@@ -169,22 +194,36 @@ function GameweekBar({
 
 function TeamCard({ card }: { card: Card }) {
   const listId = `transfers-${card.entry}`;
+  const points = pointsLabel(card);
   return (
     <li className="card">
       <div className="card-head">
         <span className="rank">{card.rank ?? "–"}</span>
         <div className="card-title">
           <span className="team-name">{card.name}</span>
-          <span className="muted small">{pointsLabel(card.points)}</span>
+          {points && (
+            <span
+              className={card.points === null ? "muted small" : "card-points"}
+            >
+              {points}
+            </span>
+          )}
         </div>
         {card.chip && <span className="chip">{card.chip}</span>}
-        {card.transfers.length > 0 && (
+        {card.transfers.length > 0 ? (
           <CardToggle
             entry={card.entry}
             teamName={card.name}
             controls={listId}
           />
+        ) : (
+          // Keeps the totals in one column.
+          <span className="toggle-space" aria-hidden="true" />
         )}
+        <span className="card-total">
+          <span className="visually-hidden">{TOTAL} </span>
+          {pointsText(card.total)}
+        </span>
       </div>
 
       {card.state === "done" && (
@@ -263,6 +302,9 @@ function Loading() {
                   <span className="bar" />
                   <span className="bar short" />
                 </div>
+                <span className="card-total">
+                  <span className="bar" />
+                </span>
               </div>
               <div className="summary">
                 <span className="pill bar-pill" />

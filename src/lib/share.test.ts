@@ -78,6 +78,7 @@ describe("shareTiles", () => {
     captain: 5,
     vice_captain: 1,
     captain_changed: false,
+    points_live: false,
     ...overrides,
   });
   const ok = (pending: boolean, teams: TeamActivity[]): ActivityResult => ({

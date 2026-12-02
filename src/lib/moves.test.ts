@@ -33,6 +33,8 @@ function team(overrides: Partial<TeamActivity> = {}): TeamActivity {
     captain: 5,
     vice_captain: 1,
     captain_changed: false,
+    points: null,
+    points_live: false,
     ...overrides,
   };
 }
@@ -100,9 +102,13 @@ describe("wording", () => {
     expect(hitLabel(4)).toBe("−4 pts");
   });
 
-  it("writes points, or that a team is new", () => {
-    expect(pointsLabel(712)).toBe("712 pts");
-    expect(pointsLabel(null)).toBe("New to the league");
+  it("writes the gameweek's points, nothing without them, or that a team is new", () => {
+    expect(pointsLabel({ points: 64, total: 712 })).toBe("64 pts");
+    expect(pointsLabel({ points: 0, total: 712 })).toBe("0 pts");
+    expect(pointsLabel({ points: null, total: 712 })).toBeNull();
+    expect(pointsLabel({ points: null, total: null })).toBe(
+      "New to the league",
+    );
   });
 
   it("uses the decided wording for teams without moves", () => {
@@ -145,9 +151,9 @@ describe("buildCards", () => {
     new_entries_has_next: false,
   };
 
-  it("keeps the standings' order with points, then new entries", () => {
+  it("keeps the standings' order with totals, then new entries", () => {
     const cards = buildCards(league, { pending: false, teams: [] }, names);
-    expect(cards.map((c) => [c.rank, c.name, c.points])).toEqual([
+    expect(cards.map((c) => [c.rank, c.name, c.total])).toEqual([
       [1, "Team 10", 712],
       [2, "Team 20", 698],
       [3, "Team 30", 690],
@@ -183,6 +189,51 @@ describe("buildCards", () => {
       captain: "Haaland",
       captainChanged: true,
     });
+  });
+
+  it("gives each team its gameweek points, live or final, and none when null", () => {
+    const cards = buildCards(
+      league,
+      {
+        pending: false,
+        teams: [
+          team({ entry: 10, points: 64 }),
+          team({ entry: 20, points: 58, points_live: true }),
+          team({ entry: 30, points: null }),
+        ],
+      },
+      names,
+    );
+    expect(cards.map((c) => [c.points, c.live])).toEqual([
+      [64, false],
+      [58, true],
+      [null, false],
+      [null, false],
+    ]);
+  });
+
+  it("keeps the standings' order whatever the gameweek points", () => {
+    const cards = buildCards(
+      league,
+      {
+        pending: false,
+        teams: [
+          team({ entry: 10, points: 20 }),
+          team({ entry: 30, points: 90, points_live: true }),
+        ],
+      },
+      names,
+    );
+    expect(cards.map((c) => c.entry)).toEqual([10, 20, 30, 40]);
+  });
+
+  it("gives a team still arriving no points", () => {
+    const cards = buildCards(
+      league,
+      { pending: true, teams: [team({ entry: 10, points: 64 })] },
+      names,
+    );
+    expect(cards[1]).toMatchObject({ state: "pending", points: null });
   });
 
   it("always shows a done team's captain, even when unchanged", () => {
