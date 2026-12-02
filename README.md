@@ -69,6 +69,8 @@ CI (`.github/workflows/ci.yml`) runs Lint, Format, Type check, Tests, Build and 
 
 The end-to-end tests (`e2e/`) build the app and run it against `e2e/fplapi.ts`, a stand-in fplAPI with fixed data, since the app calls fplAPI from its server where the browser can't mock it. The first time, install the browser with `npx playwright install chromium`. To check pages by hand against the same data, run `node e2e/fplapi.ts` and `FPLAPI_URL=http://localhost:4010 npm run dev`.
 
+Each league in the stand-in is a scenario: 5508 is a league whose gameweek is all in, 5509 has moves still arriving, 5510 has over 50 teams, and any id from 5600 fails while a test asks it to. To add one, give it a league id in `scenarios` in `e2e/fplapi.ts`, with the league it returns and its activity for a gameweek, then open `/leagues/<id>` in a test. Locally, Playwright reuses a stand-in that's already running, so restart it after changing the file.
+
 To run the smoke test against any URL: Actions → Smoke test → Run workflow, or locally `.github/scripts/smoke-test.sh <url>`.
 
 ## Vercel project

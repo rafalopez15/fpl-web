@@ -64,3 +64,116 @@ test("gives link-preview bots a 404 for standings of a league that doesn't exist
   });
   expect(response.status()).toBe(404);
 });
+
+// Leagues in the stand-in fplAPI (e2e/fplapi.ts), one per scenario.
+const STAND_IN = `http://localhost:${process.env.FIXTURE_PORT ?? 4010}`;
+const FPLDEV = 5508;
+const ARRIVING = 5509;
+const BIG = 5510;
+const FLAKY = 5600;
+
+const card = (page: Page, team: string | RegExp) =>
+  main(page).getByRole("listitem").filter({ hasText: team });
+
+test("hides and shows transfers, one card or all", async ({ page }) => {
+  await page.goto(`/leagues/${FPLDEV}`);
+  const isak = main(page).getByText("Isak");
+  const saka = card(page, "Expected Toulouse").getByText("Saka");
+  await expect(isak).toBeVisible();
+
+  // The button is server-rendered, so a click before hydration does nothing.
+  await expect(async () => {
+    await main(page)
+      .getByRole("button", { name: "Hide VARiables’s transfers" })
+      .click();
+    await expect(isak).toBeHidden({ timeout: 1000 });
+  }).toPass();
+  await expect(saka).toBeVisible();
+  await main(page)
+    .getByRole("button", { name: "Show VARiables’s transfers" })
+    .click();
+  await expect(isak).toBeVisible();
+
+  await main(page).getByRole("button", { name: "Collapse all" }).click();
+  await expect(isak).toBeHidden();
+  await expect(saka).toBeHidden();
+  await main(page).getByRole("button", { name: "Expand all" }).click();
+  await expect(isak).toBeVisible();
+  await expect(saka).toBeVisible();
+});
+
+test("steps back a gameweek and forward to the latest", async ({ page }) => {
+  await page.goto(`/leagues/${FPLDEV}`);
+  const stepper = page.getByRole("navigation", { name: "Gameweek" });
+  await expect(stepper).toContainText("Gameweek 2");
+  await expect(stepper.getByRole("link")).toHaveCount(1);
+
+  await stepper.getByRole("link", { name: "Gameweek 1" }).click();
+  await expect(page).toHaveURL(`/leagues/${FPLDEV}/gameweeks/1`);
+  await expect(stepper).toContainText("Gameweek 1");
+
+  await stepper.getByRole("link", { name: "Gameweek 2" }).click();
+  await expect(page).toHaveURL(`/leagues/${FPLDEV}/gameweeks/2`);
+  await expect(stepper).toContainText("Gameweek 2");
+  await expect(stepper.getByRole("link", { name: "Gameweek 3" })).toHaveCount(
+    0,
+  );
+});
+
+test("marks a team that joined after the gameweek", async ({ page }) => {
+  await page.goto(`/leagues/${FPLDEV}`);
+  await expect(card(page, "Late Arrivals")).toContainText("New to the league");
+  await expect(card(page, "Late Arrivals")).toContainText(
+    "Joined after this gameweek",
+  );
+});
+
+test("shows which teams' moves are still arriving", async ({ page }) => {
+  await page.goto(`/leagues/${ARRIVING}`);
+  await expect(heading(page)).toHaveText("Still Arriving");
+  await expect(card(page, "Expected Toulouse")).toContainText(
+    "Moves arriving within the hour",
+  );
+  await expect(card(page, "VARiables")).toContainText("1 transfer");
+  await expect(main(page).getByText("Moves arriving")).toHaveCount(1);
+});
+
+test("shows the top 50 of a league over 50 teams", async ({ page }) => {
+  await page.goto(`/leagues/${BIG}`);
+  await expect(main(page)).toContainText("Mini-league · 50+ teams");
+  await expect(main(page)).toContainText("Leagues up to 50 teams for now.");
+  await expect(main(page)).toContainText(
+    "Top 50 teams · Updated hourly by FPL",
+  );
+  await expect(card(page, /Team \d+/)).toHaveCount(50);
+});
+
+test("shows the error state, and retries once fplAPI answers", async ({
+  page,
+  request,
+}, testInfo) => {
+  const id = FLAKY + testInfo.parallelIndex;
+  await request.post(`${STAND_IN}/failing/${id}`);
+  try {
+    await page.goto(`/leagues/${id}`);
+    await expect(heading(page)).toHaveText("Couldn't load this league");
+
+    // fplAPI recovers before Try again; the finally only cleans up after a failure.
+    await request.delete(`${STAND_IN}/failing/${id}`);
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(heading(page)).toHaveText("Flaky");
+  } finally {
+    await request.delete(`${STAND_IN}/failing/${id}`);
+  }
+});
+
+test("serves the league's share image", async ({ page, request }) => {
+  await page.goto(`/leagues/${FPLDEV}`);
+  const image = await page
+    .locator('meta[property="og:image"]')
+    .getAttribute("content");
+  const url = new URL(image!);
+  const response = await request.get(url.pathname + url.search);
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toBe("image/png");
+});
