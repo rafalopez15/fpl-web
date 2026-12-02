@@ -23,6 +23,10 @@ export function cell(text) {
     .replaceAll("\n", " ");
 }
 
+export function stripColors(text) {
+  return String(text ?? "").replace(/\x1b\[[0-9;]*m/g, "");
+}
+
 export function firstLine(text, max = 200) {
   return String(text ?? "")
     .split("\n")[0]
