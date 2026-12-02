@@ -179,7 +179,7 @@ const managers: Schemas["ManagerResponse"][] = [
 function route(method: string, path: string, query: URLSearchParams): Reply {
   // Not fplAPI's: tests make a flaky league fail (POST) and recover (DELETE).
   const flaky = path.match(/^\/failing\/(\d+)$/);
-  if (flaky && method !== "GET") {
+  if (flaky && (method === "POST" || method === "DELETE")) {
     const id = Number(flaky[1]);
     if (method === "POST") failing.add(id);
     else failing.delete(id);
