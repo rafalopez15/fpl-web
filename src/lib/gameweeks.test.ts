@@ -5,7 +5,7 @@ import {
   gameweekPath,
   getDeadline,
   getLatestGameweek,
-  isLive,
+  getLiveGameweek,
   parseGameweek,
 } from "@/lib/gameweeks";
 
@@ -56,23 +56,25 @@ describe("parseGameweek", () => {
   });
 });
 
-describe("isLive", () => {
-  const events = [
-    { id: 9, is_current: false, data_checked: true },
-    { id: 10, is_current: true, data_checked: false },
-  ];
-
+describe("getLiveGameweek", () => {
   it("is the current gameweek until FPL has checked its data", async () => {
-    respond(200, events);
-    await expect(isLive(10)).resolves.toBe(true);
+    respond(200, [
+      { id: 9, is_current: false, data_checked: true },
+      { id: 10, is_current: true, data_checked: false },
+    ]);
+    await expect(getLiveGameweek()).resolves.toBe(10);
   });
 
-  it("isn't a checked or earlier gameweek, or one FPL doesn't list", async () => {
+  it("is null once FPL has checked it, or before the season", async () => {
     respond(200, [{ id: 10, is_current: true, data_checked: true }]);
-    await expect(isLive(10)).resolves.toBe(false);
-    respond(200, events);
-    await expect(isLive(9)).resolves.toBe(false);
-    await expect(isLive(12)).resolves.toBe(false);
+    await expect(getLiveGameweek()).resolves.toBeNull();
+    respond(200, [{ id: 1, is_current: false, data_checked: false }]);
+    await expect(getLiveGameweek()).resolves.toBeNull();
+  });
+
+  it("is null when fplAPI fails, rather than failing the page", async () => {
+    respond(503, {});
+    await expect(getLiveGameweek()).resolves.toBeNull();
   });
 });
 

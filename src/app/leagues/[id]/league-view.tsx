@@ -162,6 +162,8 @@ function GameweekBar({
         <div className="stepper-current" aria-current="page">
           <span className="stepper-title">
             Gameweek {event}
+            {/* Keeps "Gameweek 2 Live" three words for screen readers and copying. */}
+            {live && " "}
             {live && (
               <span className="pill live">
                 <span className="dot" aria-hidden="true" />
@@ -302,6 +304,7 @@ function Loading() {
                   <span className="bar" />
                   <span className="bar short" />
                 </div>
+                <span className="toggle-space" />
                 <span className="card-total">
                   <span className="bar" />
                 </span>

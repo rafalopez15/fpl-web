@@ -169,7 +169,12 @@ test("shows each team's gameweek points and season total", async ({ page }) => {
 test("marks the gameweek live while points can change", async ({ page }) => {
   await page.goto(`/leagues/${LIVE}`);
   await expect(card(page, "Expected Toulouse")).toContainText("71 pts");
-  await expect(gameweekBar(page)).toContainText("Gameweek 2Live");
+  await expect(gameweekBar(page)).toContainText("Gameweek 2 Live");
+
+  // Only the latest gameweek's points can be live.
+  await gameweekBar(page).getByRole("link", { name: "Gameweek 1" }).click();
+  await expect(gameweekBar(page)).toContainText("Gameweek 1");
+  await expect(gameweekBar(page)).not.toContainText("Live");
 });
 
 test("marks a team that joined after the gameweek", async ({ page }) => {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowDown, ArrowUp } from "@/components/icons";
 import { LoadingState } from "@/components/states";
-import { isLive, LIVE } from "@/lib/gameweeks";
+import { getLiveGameweek, LIVE } from "@/lib/gameweeks";
 import { PAGES, SITE_NAME } from "@/lib/pages";
 import { rankChange, rankChangeText, rankText } from "@/lib/standings";
 import {
@@ -53,10 +53,15 @@ export default function TeamPage({ params }: PageProps<"/teams/[id]">) {
 }
 
 async function TeamView({ params }: Pick<PageProps<"/teams/[id]">, "params">) {
-  const team = await findTeam((await params).id);
+  const { id } = await params;
+  const [team, liveGameweek] = await Promise.all([
+    findTeam(id),
+    getLiveGameweek(),
+  ]);
   const linked = parseTeamId((await cookies()).get(TEAM_COOKIE)?.value);
   const isYours = linked === team.id;
-  const live = team.current_event ? await isLive(team.current_event) : false;
+  const live =
+    team.current_event != null && team.current_event === liveGameweek;
 
   return (
     <main className="team">
@@ -116,6 +121,8 @@ function TeamCard({
             <dt className="muted small">{stat.label}</dt>
             <dd>
               {stat.value}
+              {/* Keeps "71 Live" two words for screen readers and copying. */}
+              {stat.live && " "}
               {stat.live && (
                 <span className="pill live">
                   <span className="dot" aria-hidden="true" />

@@ -155,7 +155,9 @@ const scenarios: Record<
   // The gameweek is on, so one team's points are live.
   [LIVE]: {
     league: () => league(LIVE, "Live League"),
-    activity: (event) => activity(LIVE, event, liveTeams),
+    // Like fplAPI, only the latest gameweek's points are live.
+    activity: (event) =>
+      activity(LIVE, event, event === 2 ? liveTeams : gameweekOne),
   },
   // Over 50 teams: fplAPI sends the first 50 and won't track the league's moves.
   [BIG]: {
