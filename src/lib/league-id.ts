@@ -13,15 +13,16 @@ const FPL_HOSTS = new Set([
   "www.fantasy.premierleague.com",
 ]);
 
-// With or without https://.
-export function parseFplUrl(text: string): URL | null {
+// The path of an FPL link, with or without https://, minus a language such as /en.
+export function parseFplPath(text: string): string | null {
   let url: URL;
   try {
     url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
   } catch {
     return null;
   }
-  return FPL_HOSTS.has(url.hostname) ? url : null;
+  if (!FPL_HOSTS.has(url.hostname)) return null;
+  return url.pathname.replace(/^\/[a-z]{2}(?=\/)/, "");
 }
 
 export type LeagueInput =
@@ -36,11 +37,11 @@ export function parseLeagueInput(input: string): LeagueInput {
   const text = input.trim();
   if (/^\d+$/.test(text)) return league(parseLeagueId(text));
 
-  const url = parseFplUrl(text);
-  if (!url) return { kind: "invalid" };
-  const match = url.pathname.match(/^\/leagues\/(\d+)(?:\/|$)/);
+  const path = parseFplPath(text);
+  if (!path) return { kind: "invalid" };
+  const match = path.match(/^\/leagues\/(\d+)(?:\/|$)/);
   if (!match) return { kind: "invalid" };
-  if (/^\/leagues\/\d+\/standings\/h(?:\/|$)/.test(url.pathname)) {
+  if (/^\/leagues\/\d+\/standings\/h(?:\/|$)/.test(path)) {
     return { kind: "head-to-head" };
   }
   return league(parseLeagueId(match[1]));

@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { fplapi } from "@/lib/fplapi/client";
 import type { components } from "@/lib/fplapi/schema";
-import { parseFplUrl, parseLeagueId } from "@/lib/league-id";
+import { parseFplPath, parseLeagueId } from "@/lib/league-id";
 import { FPL_DOWN, TEAM_NOT_FOUND } from "@/lib/states";
 
 // fplAPI calls a team a manager.
@@ -19,7 +19,7 @@ export function parseTeamId(raw: string | undefined): number | null {
 export function parseTeamInput(input: string): number | null {
   const text = input.trim();
   if (/^\d+$/.test(text)) return parseTeamId(text);
-  const match = parseFplUrl(text)?.pathname.match(/^\/entry\/(\d+)(?:\/|$)/);
+  const match = parseFplPath(text)?.match(/^\/entry\/(\d+)(?:\/|$)/);
   return match ? parseTeamId(match[1]) : null;
 }
 
