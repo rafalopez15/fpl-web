@@ -162,19 +162,61 @@ function scenario(id: number) {
   };
 }
 
+type ManagerLeague = Schemas["League"];
+
+function inLeague(
+  id: number,
+  name: string,
+  kind: ManagerLeague["kind"],
+  size: number,
+  rank: number | null = null,
+  last_rank: number | null = null,
+): ManagerLeague {
+  return { id, name, kind, size, rank, last_rank };
+}
+
+function manager(
+  id: number,
+  name: string,
+  [points, rank, event]: number[],
+  leagues: ManagerLeague[],
+): Schemas["ManagerResponse"] {
+  return {
+    id,
+    name,
+    current_event: 2,
+    summary_overall_points: points,
+    summary_overall_rank: rank,
+    summary_event_points: event,
+    leagues,
+  };
+}
+
 // The navigation test saves 123456; ID 503 stands in for FPL being down.
-const managers: Schemas["ManagerResponse"][] = [
-  [123456, "VARiables", 563, 1_571_477, 71],
-  [10, "Expected Toulouse", 540, 2_004_118, 58],
-].map(([id, name, points, rank, event]) => ({
-  id: id as number,
-  name: name as string,
-  current_event: 2,
-  summary_overall_points: points as number,
-  summary_overall_rank: rank as number,
-  summary_event_points: event as number,
-  leagues: [],
-}));
+const managers = [
+  manager(
+    123456,
+    "VARiables",
+    [563, 1_571_477, 71],
+    [
+      // Not ranked yet.
+      inLeague(5520, "Just Made", "invitational", 1),
+      inLeague(FPLDEV, "FPLDev", "invitational", 3, 1, 2),
+      // Outside the top 50 its standings show.
+      inLeague(BIG, "Big League", "invitational", 60_000, 1234, 1100),
+      inLeague(314, "Overall", "system", 11_203_456, 1_571_477, 1_600_000),
+    ],
+  ),
+  manager(
+    10,
+    "Expected Toulouse",
+    [540, 2_004_118, 58],
+    [
+      inLeague(FPLDEV, "FPLDev", "invitational", 3, 2, 1),
+      inLeague(314, "Overall", "system", 11_203_456, 2_004_118, 2_004_118),
+    ],
+  ),
+];
 
 function route(method: string, path: string, query: URLSearchParams): Reply {
   // Not fplAPI's: tests make a flaky league fail (POST) and recover (DELETE).

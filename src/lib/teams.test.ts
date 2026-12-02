@@ -3,11 +3,13 @@ import { FPL_DOWN, TEAM_NOT_FOUND } from "@/lib/states";
 import {
   findTeam,
   getTeam,
+  leagueSections,
   lookUpTeam,
   NOT_REACHED,
   parseTeamId,
   parseTeamInput,
   type Team,
+  type TeamLeague,
   teamLabel,
   teamStats,
   teamSummary,
@@ -237,5 +239,41 @@ describe("lookUpTeam", () => {
       message: NOT_REACHED,
       warning: true,
     });
+  });
+});
+
+const fpldev: TeamLeague = {
+  id: 5508,
+  name: "FPLDev",
+  kind: "invitational",
+  size: 3,
+  rank: 1,
+  last_rank: 2,
+};
+const overall: TeamLeague = {
+  id: 314,
+  name: "Overall",
+  kind: "system",
+  size: 11_203_456,
+  rank: 1_860_432,
+  last_rank: 1_900_000,
+};
+const work: TeamLeague = { ...fpldev, id: 77, name: "Work", size: 40 };
+
+describe("leagueSections", () => {
+  it("puts invitational leagues first, then general ones, each in fplAPI's order", () => {
+    const sections = leagueSections({
+      ...team,
+      leagues: [overall, fpldev, work],
+    });
+    expect(sections.map((s) => [s.title, s.leagues])).toEqual([
+      ["Leagues", [fpldev, work]],
+      ["General leagues", [overall]],
+    ]);
+  });
+
+  it("leaves out a section with no leagues", () => {
+    const sections = leagueSections({ ...team, leagues: [overall] });
+    expect(sections.map((s) => s.title)).toEqual(["General leagues"]);
   });
 });

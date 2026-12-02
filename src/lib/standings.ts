@@ -35,8 +35,10 @@ export const STANDINGS_COLUMNS = {
 
 // Places moved since the last gameweek, positive for up. Null when either rank is
 // missing or 0, FPL's "not ranked yet".
-export function rankChange(standing: Standing): number | null {
-  const { rank, last_rank } = standing;
+export function rankChange({
+  rank,
+  last_rank,
+}: Pick<Standing, "rank" | "last_rank">): number | null {
   if (!rank || !last_rank) return null;
   return last_rank - rank;
 }

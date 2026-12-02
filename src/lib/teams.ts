@@ -45,6 +45,22 @@ export async function getTeam(id: number): Promise<TeamResult> {
   return { kind: "ok", team: data };
 }
 
+export type TeamLeague = components["schemas"]["League"];
+
+const SECTIONS = [
+  { kind: "invitational", title: "Leagues" },
+  { kind: "system", title: "General leagues" },
+] as const;
+
+// In fplAPI's order within each section; an empty section is left out.
+export function leagueSections(team: Team) {
+  return SECTIONS.map(({ kind, title }) => ({
+    kind,
+    title,
+    leagues: team.leagues.filter((l) => l.kind === kind),
+  })).filter((s) => s.leagues.length > 0);
+}
+
 // Once per request, for the page and its metadata.
 export const findTeam = cache(async (rawId: string): Promise<Team> => {
   const id = parseTeamId(rawId);

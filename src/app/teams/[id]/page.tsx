@@ -1,14 +1,19 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import Link from "next/link";
 import { Suspense } from "react";
+import { ArrowDown, ArrowUp } from "@/components/icons";
 import { LoadingState } from "@/components/states";
 import { PAGES, SITE_NAME } from "@/lib/pages";
+import { rankChange, rankChangeText, rankText } from "@/lib/standings";
 import {
   findTeam,
+  leagueSections,
   LINK,
   parseTeamId,
   PLACEHOLDERS,
   type Team,
+  type TeamLeague,
   teamLabel,
   teamStats,
   UNLINK,
@@ -53,6 +58,23 @@ async function TeamView({ params }: Pick<PageProps<"/teams/[id]">, "params">) {
     <main className="team">
       <TeamCard team={team} isYours={isYours} />
       {linked === null && <ClaimCard team={team} />}
+      {leagueSections(team).map((section) => {
+        const id = `leagues-${section.kind}-${team.id}`;
+        return (
+          <section
+            key={section.kind}
+            className="leagues-section"
+            aria-labelledby={id}
+          >
+            <h2 id={id}>{section.title}</h2>
+            <ul className="team-leagues">
+              {section.leagues.map((league) => (
+                <LeagueRow key={league.id} league={league} />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
       {PLACEHOLDERS.map((p) => (
         <section key={p.title} className="placeholder-section">
           <h2>{p.title}</h2>
@@ -85,6 +107,26 @@ function TeamCard({ team, isYours }: { team: Team; isYours: boolean }) {
         ))}
       </dl>
     </section>
+  );
+}
+
+function LeagueRow({ league }: { league: TeamLeague }) {
+  const change = rankChange(league);
+  const changeText = rankChangeText(change);
+  return (
+    <li>
+      <Link href={`/leagues/${league.id}/standings`}>
+        <span className="team-name">{league.name}</span>
+        <span className="league-rank">
+          {change !== null && change > 0 && <ArrowUp className="rank-up" />}
+          {change !== null && change < 0 && <ArrowDown className="rank-down" />}
+          <span>{rankText(league.rank)}</span>
+          {changeText && (
+            <span className="visually-hidden">, {changeText}</span>
+          )}
+        </span>
+      </Link>
+    </li>
   );
 }
 

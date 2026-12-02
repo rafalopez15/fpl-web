@@ -94,6 +94,35 @@ test("makes someone else's team yours when none is linked", async ({
   await expect(main(page).getByText("Is this your team?")).toHaveCount(0);
 });
 
+test("lists a team's leagues, each opening its standings", async ({ page }) => {
+  await page.goto("/teams/123456");
+  await expect(main(page).getByRole("heading", { level: 2 })).toHaveText([
+    "Leagues",
+    "General leagues",
+    "Squad",
+    "Transfers",
+  ]);
+
+  const leagues = main(page).getByRole("region", {
+    name: "Leagues",
+    exact: true,
+  });
+  await expect(leagues.getByRole("link")).toHaveText([
+    /^Just Made\s*–$/,
+    /^FPLDev\s*1, up 1 place$/,
+    /^Big League\s*1,234, down 134 places$/,
+  ]);
+  await expect(
+    main(page)
+      .getByRole("region", { name: "General leagues" })
+      .getByRole("link"),
+  ).toHaveText([/^Overall\s*1,571,477, up \d+ places$/]);
+
+  await leagues.getByRole("link", { name: /FPLDev/ }).click();
+  await expect(page).toHaveURL("/leagues/5508/standings");
+  await expect(heading(page)).toHaveText("FPLDev");
+});
+
 test("shows Team not found for a team FPL doesn't have", async ({
   page,
   request,
