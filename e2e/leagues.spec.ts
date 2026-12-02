@@ -63,7 +63,7 @@ test("shows your rank and your row, with your team remembered", async ({
   // Outside the top 50: the rank comes from the team, and no row is tinted.
   await page.goto("/leagues/5510/standings");
   await expect(main(page).locator(".your-rank")).toHaveText(
-    "Your rank 1.23K of 60K",
+    "Your rank 1,234 of 60,000",
   );
   await expect(main(page).locator("tr.your-row")).toHaveCount(0);
 });

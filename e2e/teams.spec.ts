@@ -107,16 +107,22 @@ test("lists a team's leagues, each opening its standings", async ({ page }) => {
     name: "Leagues",
     exact: true,
   });
-  await expect(leagues.getByRole("link")).toHaveText([
-    /^Just Made\s*–$/,
-    /^FPLDev\s*1, up 1 place$/,
-    /^Big League\s*1,234, down 134 places$/,
-  ]);
+  // Visually hidden text breaks the accessible name with spaces before commas.
+  const names = [
+    /^Just Made\s*, not ranked yet$/,
+    /^FPLDev\s*, rank 1\s*, up 1 place$/,
+    /^Big League\s*, rank 1,234\s*, down 134 places$/,
+  ];
+  await expect(leagues.getByRole("link")).toHaveCount(names.length);
+  for (const [i, name] of names.entries()) {
+    await expect(leagues.getByRole("link").nth(i)).toHaveAccessibleName(name);
+  }
+  await expect(leagues.getByRole("link").nth(1)).toHaveText(/^FPLDev\s*1/);
   await expect(
     main(page)
       .getByRole("region", { name: "General leagues" })
       .getByRole("link"),
-  ).toHaveText([/^Overall\s*1,571,477, up \d+ places$/]);
+  ).toHaveAccessibleName(/^Overall\s*, rank 1,571,477\s*, up \d+ places$/);
 
   await leagues.getByRole("link", { name: /FPLDev/ }).click();
   await expect(page).toHaveURL("/leagues/5508/standings");

@@ -879,6 +879,12 @@ summary:focus-visible {
   text-decoration: none;
 }
 
+/* Inside the link: the list's overflow: hidden would clip it. */
+.team-leagues a:focus-visible,
+.joined-list a:focus-visible {
+  outline-offset: -2px;
+}
+
 .team-leagues .team-name {
   min-width: 0;
 }
@@ -986,7 +992,8 @@ summary:focus-visible {
 
   .nav-link:hover,
   .view-switch a:not([aria-current="page"]):hover,
-  .standings tbody tr:hover,
+  /* Your row keeps its tint: the tint says which row is yours. */
+  .standings tbody tr:not(.your-row):hover,
   .joined-list li:hover,
   .team-leagues li:hover {
     background: var(--raised);

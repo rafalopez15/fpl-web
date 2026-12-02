@@ -4,6 +4,7 @@ import {
   findTeam,
   findYourLeague,
   getTeam,
+  leagueRankLabel,
   leagueSections,
   lookUpTeam,
   NOT_REACHED,
@@ -276,6 +277,17 @@ describe("leagueSections", () => {
   it("leaves out a section with no leagues", () => {
     const sections = leagueSections({ ...team, leagues: [overall] });
     expect(sections.map((s) => s.title)).toEqual(["General leagues"]);
+  });
+});
+
+describe("leagueRankLabel", () => {
+  it("says the number is a rank", () => {
+    expect(leagueRankLabel(1_234)).toBe("rank 1,234");
+  });
+
+  it("says when FPL hasn't ranked the team", () => {
+    expect(leagueRankLabel(null)).toBe("not ranked yet");
+    expect(leagueRankLabel(0)).toBe("not ranked yet");
   });
 });
 

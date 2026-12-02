@@ -59,7 +59,10 @@ async function Standings({
     leagueId === null ? null : findYourLeague(yourTeam, leagueId),
   ]);
   await connection();
-  const yourRank = yourRankText(yours);
+  const yourRank = yourRankText(
+    yours,
+    league.standings.find((s) => s.entry === yourTeam),
+  );
   const updated = updatedText(league.last_updated, new Date());
   const cap = capNote(league);
   const joinedId = `joined-${league.id}`;

@@ -8,6 +8,7 @@ import { PAGES, SITE_NAME } from "@/lib/pages";
 import { rankChange, rankChangeText, rankText } from "@/lib/standings";
 import {
   findTeam,
+  leagueRankLabel,
   leagueSections,
   LINK,
   parseTeamId,
@@ -120,7 +121,10 @@ function LeagueRow({ league }: { league: TeamLeague }) {
         <span className="league-rank">
           {change !== null && change > 0 && <ArrowUp className="rank-up" />}
           {change !== null && change < 0 && <ArrowDown className="rank-down" />}
-          <span>{rankText(league.rank)}</span>
+          <span aria-hidden="true">{rankText(league.rank)}</span>
+          <span className="visually-hidden">
+            , {leagueRankLabel(league.rank)}
+          </span>
           {changeText && (
             <span className="visually-hidden">, {changeText}</span>
           )}

@@ -64,11 +64,21 @@ const compact = new Intl.NumberFormat("en-US", {
   maximumSignificantDigits: 3,
 });
 
-// "1.86M of 11.2M", or null before FPL has ranked the team.
-export function yourRankText(league: TeamLeague | null): string | null {
-  if (!league?.rank) return null;
-  const rank = compact.format(league.rank);
-  return league.size ? `${rank} of ${compact.format(league.size)}` : rank;
+// Whole below 100K, so a mini-league's rank reads as on the team page.
+function shortNumber(n: number): string {
+  return n < 100_000 ? rankText(n) : compact.format(n);
+}
+
+// "1.86M of 11.2M", or null before FPL has ranked the team. In the top 50 the rank
+// is the team's row, which FPL and the CDN can update apart from the team's leagues.
+export function yourRankText(
+  yours: Pick<TeamLeague, "rank" | "size"> | null,
+  row?: Pick<Standing, "rank">,
+): string | null {
+  const rank = row ? row.rank : yours?.rank;
+  if (!yours || !rank) return null;
+  const text = shortNumber(rank);
+  return yours.size ? `${text} of ${shortNumber(yours.size)}` : text;
 }
 
 export function pointsText(points: number | null | undefined): string {
