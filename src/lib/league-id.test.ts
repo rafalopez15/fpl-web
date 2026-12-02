@@ -3,6 +3,7 @@ import {
   MAX_LEAGUE_ID,
   parseLeagueId,
   openLeagueTarget,
+  parseFplPath,
   parseLeagueInput,
 } from "@/lib/league-id";
 
@@ -34,6 +35,24 @@ describe("parseLeagueId", () => {
   });
 });
 
+describe("parseFplPath", () => {
+  it.each([
+    ["fantasy.premierleague.com/en/leagues/314", "/leagues/314"],
+    ["https://fantasy.premierleague.com/leagues/314", "/leagues/314"],
+    ["fantasy.premierleague.com/en", "/en"],
+    ["fantasy.premierleague.com/en-gb/leagues/314", "/en-gb/leagues/314"],
+  ])("reads %j as %j", (input, path) => {
+    expect(parseFplPath(input)).toBe(path);
+  });
+
+  it.each([
+    ["another site", "https://example.com/en/leagues/314"],
+    ["something that isn't a URL", "https://"],
+  ])("rejects %s", (_, input) => {
+    expect(parseFplPath(input)).toBeNull();
+  });
+});
+
 describe("parseLeagueInput", () => {
   it.each([
     ["a number", "314"],
@@ -57,6 +76,10 @@ describe("parseLeagueInput", () => {
     ],
     ["a link ending at the id", "fantasy.premierleague.com/leagues/314"],
     [
+      "a link with a language",
+      "https://fantasy.premierleague.com/en/leagues/314/standings/c",
+    ],
+    [
       "a path that only starts like a head-to-head one",
       "fantasy.premierleague.com/leagues/314/standings/hx",
     ],
@@ -73,6 +96,10 @@ describe("parseLeagueInput", () => {
       "a head-to-head link with a query",
       "https://fantasy.premierleague.com/leagues/314/standings/h?phase=1",
     ],
+    [
+      "a head-to-head link with a language",
+      "fantasy.premierleague.com/en/leagues/314/standings/h",
+    ],
   ])("tells %s apart", (_, input) => {
     expect(parseLeagueInput(input)).toEqual({ kind: "head-to-head" });
   });
@@ -87,6 +114,10 @@ describe("parseLeagueInput", () => {
       "https://fantasy.premierleague.com.example.com/leagues/314",
     ],
     ["a team link", "fantasy.premierleague.com/entry/314/event/11"],
+    [
+      "a link with more than a language before /leagues/",
+      "fantasy.premierleague.com/en/x/leagues/314/standings/c",
+    ],
     [
       "a link with letters in the id",
       "fantasy.premierleague.com/leagues/314abc/standings/c",

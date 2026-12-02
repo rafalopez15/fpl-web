@@ -64,6 +64,8 @@ describe("parseTeamInput", () => {
     ["https://fantasy.premierleague.com/entry/123456/event/9", 123456],
     ["fantasy.premierleague.com/entry/123456/history", 123456],
     ["www.fantasy.premierleague.com/entry/123456", 123456],
+    ["https://fantasy.premierleague.com/en/entry/123456/event/9", 123456],
+    ["fantasy.premierleague.com/en/leagues/314/standings/c", null],
     ["https://example.com/entry/123456/event/9", null],
     ["fantasy.premierleague.com/leagues/314/standings/c", null],
     ["fantasy.premierleague.com/entry/0/event/9", null],

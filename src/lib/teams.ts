@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { fplapi } from "@/lib/fplapi/client";
 import type { components } from "@/lib/fplapi/schema";
-import { parseFplUrl, parseLeagueId } from "@/lib/league-id";
+import { parseFplPath, parseLeagueId } from "@/lib/league-id";
 import { FPL_DOWN, TEAM_NOT_FOUND } from "@/lib/states";
 
 // fplAPI calls a team a manager.
@@ -19,7 +19,7 @@ export function parseTeamId(raw: string | undefined): number | null {
 export function parseTeamInput(input: string): number | null {
   const text = input.trim();
   if (/^\d+$/.test(text)) return parseTeamId(text);
-  const match = parseFplUrl(text)?.pathname.match(/^\/entry\/(\d+)(?:\/|$)/);
+  const match = parseFplPath(text)?.match(/^\/entry\/(\d+)(?:\/|$)/);
   return match ? parseTeamId(match[1]) : null;
 }
 
@@ -92,7 +92,7 @@ export const LINK = {
   blurb:
     "See your team here and open it from Your team. Linking is kept in this browser; you don't need to sign in.",
   field: "Manager ID",
-  hint: "On the FPL website, open your team's Points page. Your ID is the number after /entry/ in the address, e.g. fantasy.premierleague.com/entry/1234567/event/9.",
+  hint: "On the FPL website, open your team's Points page. Your ID is the number after /entry/ in the address, e.g. fantasy.premierleague.com/en/entry/1234567/event/9.",
   find: "Find team",
   finding: "Finding…",
   question: "Is this your team?",
