@@ -53,6 +53,14 @@ const SECTIONS = [
   { kind: "system", title: "General leagues" },
 ] as const;
 
+// A private league opens on its moves. A general league is always far over 50 teams,
+// too big for moves, so it opens on its standings.
+export function leaguePath(league: TeamLeague): string {
+  return league.kind === "system"
+    ? `/leagues/${league.id}/standings`
+    : `/leagues/${league.id}`;
+}
+
 // In fplAPI's order within each section; an empty section is left out.
 export function leagueSections(team: Team) {
   return SECTIONS.map(({ kind, title }) => ({

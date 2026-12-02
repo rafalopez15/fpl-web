@@ -132,7 +132,7 @@ test("lists a team's leagues, each opening its standings", async ({ page }) => {
   ).toHaveAccessibleName(/^Overall\s*, rank 1,571,477\s*, up \d+ places$/);
 
   await leagues.getByRole("link", { name: /FPLDev/ }).click();
-  await expect(page).toHaveURL("/leagues/5508/standings");
+  await expect(page).toHaveURL("/leagues/5508");
   await expect(heading(page)).toHaveText("FPLDev");
 });
 

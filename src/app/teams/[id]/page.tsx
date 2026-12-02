@@ -10,6 +10,7 @@ import { rankChange, rankChangeText, rankText } from "@/lib/standings";
 import {
   findTeam,
   leagueRankLabel,
+  leaguePath,
   leagueSections,
   LINK,
   parseTeamId,
@@ -134,7 +135,7 @@ function LeagueRow({ league }: { league: TeamLeague }) {
   const changeText = rankChangeText(change);
   return (
     <li>
-      <Link href={`/leagues/${league.id}/standings`}>
+      <Link href={leaguePath(league)}>
         <span className="team-name">{league.name}</span>
         <span className="league-rank">
           {change !== null && change > 0 && <ArrowUp className="rank-up" />}

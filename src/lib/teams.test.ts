@@ -5,6 +5,7 @@ import {
   findYourLeague,
   getTeam,
   leagueRankLabel,
+  leaguePath,
   leagueSections,
   lookUpTeam,
   NOT_REACHED,
@@ -272,6 +273,13 @@ const overall: TeamLeague = {
   last_rank: 1_900_000,
 };
 const work: TeamLeague = { ...fpldev, id: 77, name: "Work", size: 40 };
+
+describe("leaguePath", () => {
+  it("opens a private league on its moves, a general one on its standings", () => {
+    expect(leaguePath(fpldev)).toBe("/leagues/5508");
+    expect(leaguePath(overall)).toBe("/leagues/314/standings");
+  });
+});
 
 describe("leagueSections", () => {
   it("puts invitational leagues first, then general ones, each in fplAPI's order", () => {
