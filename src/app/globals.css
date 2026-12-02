@@ -430,6 +430,14 @@ summary:focus-visible {
   font-weight: 600;
 }
 
+.standings tbody tr.your-row {
+  background: var(--your-row);
+}
+
+.your-rank {
+  margin: 0.25rem 0 0;
+}
+
 .standings.placeholder .bar {
   display: block;
   width: 70%;

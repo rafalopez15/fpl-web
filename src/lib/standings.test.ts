@@ -10,7 +10,9 @@ import {
   rankText,
   standingsTitle,
   updatedText,
+  yourRankText,
 } from "@/lib/standings";
+import type { TeamLeague } from "@/lib/teams";
 
 function league(overrides: Partial<League> = {}): League {
   return {
@@ -65,6 +67,39 @@ describe("rankChange", () => {
     expect(rankChange(standing(0, 3))).toBeNull();
     expect(rankChange(standing(3, null))).toBeNull();
     expect(rankChange(standing(null, 3))).toBeNull();
+  });
+});
+
+describe("yourRankText", () => {
+  const yours = (rank: number | null, size: number | null): TeamLeague => ({
+    id: 314,
+    name: "Overall",
+    kind: "system",
+    rank,
+    last_rank: null,
+    size,
+  });
+
+  it("shortens big numbers", () => {
+    expect(yourRankText(yours(1_860_432, 11_203_456))).toBe("1.86M of 11.2M");
+  });
+
+  it("gives the rank of a team outside the top 50", () => {
+    expect(yourRankText(yours(1_234, 60_000))).toBe("1.23K of 60K");
+  });
+
+  it("keeps small numbers whole", () => {
+    expect(yourRankText(yours(2, 12))).toBe("2 of 12");
+  });
+
+  it("gives the rank alone without the league's size", () => {
+    expect(yourRankText(yours(2, null))).toBe("2");
+  });
+
+  it("is null before FPL ranks the team, or without one", () => {
+    expect(yourRankText(yours(null, 12))).toBeNull();
+    expect(yourRankText(yours(0, 12))).toBeNull();
+    expect(yourRankText(null)).toBeNull();
   });
 });
 

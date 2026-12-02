@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ArrowDown, ArrowUp } from "@/components/icons";
+import { parseLeagueId } from "@/lib/league-id";
 import { findLeague } from "@/lib/leagues";
 import { teamCount } from "@/lib/moves";
 import { pageMetadata } from "@/lib/pages";
@@ -19,7 +21,12 @@ import {
   STANDINGS_COLUMNS,
   standingsTitle,
   updatedText,
+  YOUR_RANK,
+  YOUR_TEAM,
+  yourRankText,
 } from "@/lib/standings";
+import { findYourLeague, parseTeamId } from "@/lib/teams";
+import { TEAM_COOKIE } from "@/lib/your-team";
 import { ViewSwitch } from "../view-switch";
 
 // Bots wait for metadata, so a missing league gets them a 404.
@@ -44,8 +51,15 @@ export default function StandingsPage({
 async function Standings({
   params,
 }: Pick<PageProps<"/leagues/[id]/standings">, "params">) {
-  const league = await findLeague((await params).id);
+  const { id } = await params;
+  const yourTeam = parseTeamId((await cookies()).get(TEAM_COOKIE)?.value);
+  const leagueId = parseLeagueId(id);
+  const [league, yours] = await Promise.all([
+    findLeague(id),
+    leagueId === null ? null : findYourLeague(yourTeam, leagueId),
+  ]);
   await connection();
+  const yourRank = yourRankText(yours);
   const updated = updatedText(league.last_updated, new Date());
   const cap = capNote(league);
   const joinedId = `joined-${league.id}`;
@@ -56,6 +70,12 @@ async function Standings({
         <div>
           <p className="muted small">Mini-league · {teamCount(league)}</p>
           <h1>{league.name}</h1>
+          {yourRank && (
+            <p className="your-rank">
+              <span className="muted">{YOUR_RANK}</span>{" "}
+              <strong>{yourRank}</strong>
+            </p>
+          )}
         </div>
       </div>
       <ViewSwitch leagueId={league.id} current="standings" />
@@ -80,7 +100,11 @@ async function Standings({
           </thead>
           <tbody>
             {league.standings.map((s) => (
-              <StandingRow key={s.entry} standing={s} />
+              <StandingRow
+                key={s.entry}
+                standing={s}
+                isYours={s.entry === yourTeam}
+              />
             ))}
           </tbody>
         </table>
@@ -114,11 +138,17 @@ async function Standings({
   );
 }
 
-function StandingRow({ standing }: { standing: Standing }) {
+function StandingRow({
+  standing,
+  isYours,
+}: {
+  standing: Standing;
+  isYours: boolean;
+}) {
   const change = rankChange(standing);
   const changeText = rankChangeText(change);
   return (
-    <tr>
+    <tr className={isYours ? "your-row" : undefined}>
       <td className="standing-rank">
         {change !== null && change > 0 && <ArrowUp className="rank-up" />}
         {change !== null && change < 0 && <ArrowDown className="rank-down" />}
@@ -128,6 +158,7 @@ function StandingRow({ standing }: { standing: Standing }) {
       <td className="standing-team">
         <Link href={`/teams/${standing.entry}`} className="team-name">
           {standing.entry_name}
+          {isYours && <span className="visually-hidden">, {YOUR_TEAM}</span>}
         </Link>
       </td>
       <td className="standing-points muted">

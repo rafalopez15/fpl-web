@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FPL_DOWN, TEAM_NOT_FOUND } from "@/lib/states";
 import {
   findTeam,
+  findYourLeague,
   getTeam,
   leagueSections,
   lookUpTeam,
@@ -275,5 +276,32 @@ describe("leagueSections", () => {
   it("leaves out a section with no leagues", () => {
     const sections = leagueSections({ ...team, leagues: [overall] });
     expect(sections.map((s) => s.title)).toEqual(["General leagues"]);
+  });
+});
+
+describe("findYourLeague", () => {
+  it("finds the remembered team's place in the league", async () => {
+    respond(200, { ...team, leagues: [fpldev, overall] });
+    await expect(findYourLeague(123456, 314)).resolves.toEqual(overall);
+  });
+
+  it("is null without a remembered team, without asking fplAPI", async () => {
+    const fetch = respond(200, team);
+    await expect(findYourLeague(null, 314)).resolves.toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("is null when the team isn't in the league", async () => {
+    respond(200, { ...team, leagues: [fpldev] });
+    await expect(findYourLeague(123456, 314)).resolves.toBeNull();
+  });
+
+  it("is null when fplAPI can't say, so the standings still show", async () => {
+    respond(404);
+    await expect(findYourLeague(123456, 314)).resolves.toBeNull();
+    respond(503);
+    await expect(findYourLeague(123456, 314)).resolves.toBeNull();
+    respond(500);
+    await expect(findYourLeague(123456, 314)).resolves.toBeNull();
   });
 });

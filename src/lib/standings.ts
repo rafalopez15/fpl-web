@@ -1,5 +1,6 @@
 import type { components } from "@/lib/fplapi/schema";
 import type { League } from "@/lib/leagues";
+import type { TeamLeague } from "@/lib/teams";
 
 export type Standing = components["schemas"]["Standing"];
 
@@ -52,6 +53,22 @@ export function rankChangeText(change: number | null): string | null {
   if (!change) return null;
   const places = Math.abs(change);
   return `${change > 0 ? "up" : "down"} ${places} place${places === 1 ? "" : "s"}`;
+}
+
+export const YOUR_RANK = "Your rank";
+export const YOUR_TEAM = "your team";
+
+// en-US for "1.86M": en-GB writes "1.86m".
+const compact = new Intl.NumberFormat("en-US", {
+  notation: "compact",
+  maximumSignificantDigits: 3,
+});
+
+// "1.86M of 11.2M", or null before FPL has ranked the team.
+export function yourRankText(league: TeamLeague | null): string | null {
+  if (!league?.rank) return null;
+  const rank = compact.format(league.rank);
+  return league.size ? `${rank} of ${compact.format(league.size)}` : rank;
 }
 
 export function pointsText(points: number | null | undefined): string {

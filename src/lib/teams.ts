@@ -61,6 +61,22 @@ export function leagueSections(team: Team) {
   })).filter((s) => s.leagues.length > 0);
 }
 
+// The remembered team's place in a league, or null when there's none to show. The
+// standings work without it, so fplAPI failing is null too.
+export async function findYourLeague(
+  teamId: number | null,
+  leagueId: number,
+): Promise<TeamLeague | null> {
+  if (teamId === null) return null;
+  try {
+    const result = await getTeam(teamId);
+    if (result.kind !== "ok") return null;
+    return result.team.leagues.find((l) => l.id === leagueId) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 // Once per request, for the page and its metadata.
 export const findTeam = cache(async (rawId: string): Promise<Team> => {
   const id = parseTeamId(rawId);
