@@ -4,11 +4,13 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowDown, ArrowUp } from "@/components/icons";
 import { LoadingState } from "@/components/states";
+import { getLiveGameweek, LIVE } from "@/lib/gameweeks";
 import { PAGES, SITE_NAME } from "@/lib/pages";
 import { rankChange, rankChangeText, rankText } from "@/lib/standings";
 import {
   findTeam,
   leagueRankLabel,
+  leaguePath,
   leagueSections,
   LINK,
   parseTeamId,
@@ -51,13 +53,19 @@ export default function TeamPage({ params }: PageProps<"/teams/[id]">) {
 }
 
 async function TeamView({ params }: Pick<PageProps<"/teams/[id]">, "params">) {
-  const team = await findTeam((await params).id);
+  const { id } = await params;
+  const [team, liveGameweek] = await Promise.all([
+    findTeam(id),
+    getLiveGameweek(),
+  ]);
   const linked = parseTeamId((await cookies()).get(TEAM_COOKIE)?.value);
   const isYours = linked === team.id;
+  const live =
+    team.current_event != null && team.current_event === liveGameweek;
 
   return (
     <main className="team">
-      <TeamCard team={team} isYours={isYours} />
+      <TeamCard team={team} isYours={isYours} live={live} />
       {linked === null && <ClaimCard team={team} />}
       {leagueSections(team).map((section) => {
         const id = `leagues-${section.kind}-${team.id}`;
@@ -87,7 +95,15 @@ async function TeamView({ params }: Pick<PageProps<"/teams/[id]">, "params">) {
 }
 
 // Ids include the team id: Next keeps visited team pages hidden in the DOM.
-function TeamCard({ team, isYours }: { team: Team; isYours: boolean }) {
+function TeamCard({
+  team,
+  isYours,
+  live,
+}: {
+  team: Team;
+  isYours: boolean;
+  live: boolean;
+}) {
   const titleId = `team-title-${team.id}`;
   return (
     <section className="team-card" aria-labelledby={titleId}>
@@ -100,10 +116,20 @@ function TeamCard({ team, isYours }: { team: Team; isYours: boolean }) {
         {isYours && <UnlinkButton team={team} />}
       </div>
       <dl className="team-stats">
-        {teamStats(team).map((stat) => (
+        {teamStats(team, live).map((stat) => (
           <div key={stat.label}>
             <dt className="muted small">{stat.label}</dt>
-            <dd>{stat.value}</dd>
+            <dd>
+              {stat.value}
+              {/* Keeps "71 Live" two words for screen readers and copying. */}
+              {stat.live && " "}
+              {stat.live && (
+                <span className="pill live">
+                  <span className="dot" aria-hidden="true" />
+                  {LIVE}
+                </span>
+              )}
+            </dd>
           </div>
         ))}
       </dl>
@@ -116,7 +142,7 @@ function LeagueRow({ league }: { league: TeamLeague }) {
   const changeText = rankChangeText(change);
   return (
     <li>
-      <Link href={`/leagues/${league.id}/standings`}>
+      <Link href={leaguePath(league)}>
         <span className="team-name">{league.name}</span>
         <span className="league-rank">
           {change !== null && change > 0 && <ArrowUp className="rank-up" />}

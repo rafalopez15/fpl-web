@@ -58,9 +58,15 @@ export function toggleLabel(open: boolean, teamName: string): string {
 
 export const CAPTAIN = "Captain";
 
-export function pointsLabel(total: number | null): string {
-  return total === null ? "New to the league" : `${total} pts`;
+// The line under a team's name: its gameweek points, or nothing without them.
+export function pointsLabel(
+  card: Pick<Card, "points" | "total">,
+): string | null {
+  if (card.points !== null) return `${card.points} pts`;
+  return card.total === null ? "New to the league" : null;
 }
+
+export const TOTAL = "Total";
 
 export const ARRIVING = "Moves arriving within the hour";
 export const NOT_PLAYING = "Joined after this gameweek";
@@ -71,8 +77,12 @@ export type Card = {
   entry: number;
   rank: number | null;
   name: string;
-  // Null for a team that joined after the standings were last worked out.
+  // The season total. Null for a team that joined after the standings were worked out.
+  total: number | null;
+  // The gameweek's points before any hit, null when fplAPI has none.
   points: number | null;
+  // Points from FPL's live standings, which can still change.
+  live: boolean;
   // done: its gameweek is stored. pending: not yet, while the league is pending.
   // joined-later: missing once nothing is pending. standings: no moves to show at all.
   state: "done" | "pending" | "joined-later" | "standings";
@@ -98,13 +108,13 @@ export function buildCards(
       entry: s.entry,
       name: s.entry_name,
       rank: s.rank ?? null,
-      points: s.total ?? null,
+      total: s.total ?? null,
     })),
     ...league.new_entries.map((e) => ({
       entry: e.entry,
       name: e.entry_name,
       rank: null,
-      points: null,
+      total: null,
     })),
   ];
   // A league with no team done yet gets one notice above the cards, not one per card.
@@ -112,8 +122,15 @@ export function buildCards(
     !activity || (activity.pending && activity.teams.length === 0);
 
   return teams.map((team) => {
-    const empty = {
+    const done = byEntry.get(team.entry);
+    const points = done?.points ?? null;
+    const scored = {
       ...team,
+      points,
+      live: points !== null && done?.points_live === true,
+    };
+    const empty = {
+      ...scored,
       chip: null,
       transfers: [],
       hit: 0,
@@ -121,12 +138,11 @@ export function buildCards(
       captainChanged: false,
     };
     if (nothingYet) return { ...empty, state: "standings" };
-    const done = byEntry.get(team.entry);
     if (!done) {
       return { ...empty, state: activity.pending ? "pending" : "joined-later" };
     }
     return {
-      ...team,
+      ...scored,
       state: "done",
       chip: done.chip ? chipLabel(done.chip) : null,
       transfers: done.transfers.map((t) => ({

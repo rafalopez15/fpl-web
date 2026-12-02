@@ -14,6 +14,20 @@ export async function getLatestGameweek(): Promise<number | null> {
   return (await getGameweeks()).find((e) => e.is_current)?.id ?? null;
 }
 
+export const LIVE = "Live";
+
+// The current gameweek while its points can still change, until FPL has checked its
+// data: the rule fplAPI uses for points_live. Null when it can't tell, since the
+// marker isn't worth failing a page for.
+export async function getLiveGameweek(): Promise<number | null> {
+  try {
+    const gameweek = (await getGameweeks()).find((e) => e.is_current);
+    return gameweek && !gameweek.data_checked ? gameweek.id : null;
+  } catch {
+    return null;
+  }
+}
+
 // A gameweek's deadline as FPL sends it (ISO 8601, UTC), or null if it has none.
 export async function getDeadline(event: number): Promise<string | null> {
   const gameweek = (await getGameweeks()).find((e) => e.id === event);

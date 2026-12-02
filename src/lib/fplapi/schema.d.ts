@@ -382,15 +382,17 @@ export interface paths {
         };
         /**
          * Get League Activity
-         * @description Get what each team in a classic league did in a gameweek: real transfers, the
-         *     hit, chip and captain, by team id. Never managers' real names.
+         * @description Get what each team in a classic league did in a gameweek: real transfers,
+         *     hit, chip, captain and points, by team id. Never managers' real names.
          *
-         *     Read from what the hourly gameweek pass stored. The first request for a league
-         *     checks it with FPL and starts tracking it, answering pending with no teams until
-         *     the next pass. Returns 404 for an unknown league (head-to-head ones included) or
-         *     gameweek, or one whose deadline hasn't passed; 422 for a league with more than
-         *     50 teams; 429 when no more leagues can be tracked for now; 503 if FPL can't be
-         *     reached to check a new league.
+         *     Read from the hourly gameweek pass. Until it stores a team's final points for the
+         *     latest gameweek, points are live from FPL's standings, before any hit, with
+         *     points_live true. A league's first request starts tracking it and answers
+         *     pending until the next pass.
+         *
+         *     404: unknown league (head-to-head too) or gameweek, or deadline not passed. 422:
+         *     over 50 teams. 429: tracking limit reached. 503: FPL down when checking a new
+         *     league.
          */
         get: operations["get_league_activity_api_leagues__league_id__activity_get"];
         put?: never;
@@ -1200,6 +1202,13 @@ export interface components {
             vice_captain?: number | null;
             /** Captain Changed */
             captain_changed?: boolean | null;
+            /** Points */
+            points?: number | null;
+            /**
+             * Points Live
+             * @default false
+             */
+            points_live: boolean;
         };
         /**
          * TeamRequest

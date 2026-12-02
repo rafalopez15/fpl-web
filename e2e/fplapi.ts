@@ -67,6 +67,8 @@ const teams: TeamActivity[] = [
     chip: null,
     captain: 1,
     captain_changed: false,
+    points: 64,
+    points_live: false,
   },
   {
     entry: 10,
@@ -75,7 +77,21 @@ const teams: TeamActivity[] = [
     chip: "wildcard",
     captain: 4,
     captain_changed: true,
+    points: 58,
+    points_live: false,
   },
+];
+
+// An earlier gameweek's final points, unlike the latest's.
+const gameweekOne: TeamActivity[] = [
+  { ...teams[0], points: 47 },
+  { ...teams[1], points: 39 },
+];
+
+// The gameweek in progress: one team's points are final, the other's still live.
+const liveTeams: TeamActivity[] = [
+  teams[0],
+  { ...teams[1], points: 71, points_live: true },
 ];
 
 function league(id: number, name: string, rest: Partial<League> = {}): League {
@@ -111,6 +127,7 @@ function activity(
 const FPLDEV = 5508;
 const ARRIVING = 5509;
 const BIG = 5510;
+const LIVE = 5511;
 // Any id from 5600 is a league that fails while in `failing`. Each test worker uses
 // its own, so parallel runs don't turn each other's failure on and off.
 const FLAKY = 5600;
@@ -127,12 +144,20 @@ const scenarios: Record<
       league(FPLDEV, "FPLDev", {
         new_entries: [{ entry: 30, entry_name: "Late Arrivals" }],
       }),
-    activity: (event) => activity(FPLDEV, event, teams),
+    activity: (event) =>
+      activity(FPLDEV, event, event === 1 ? gameweekOne : teams),
   },
   // One team's gameweek is in, the other's is still being fetched.
   [ARRIVING]: {
     league: () => league(ARRIVING, "Still Arriving"),
     activity: (event) => activity(ARRIVING, event, teams.slice(0, 1), true),
+  },
+  // The gameweek is on, so one team's points are live.
+  [LIVE]: {
+    league: () => league(LIVE, "Live League"),
+    // Like fplAPI, only the latest gameweek's points are live.
+    activity: (event) =>
+      activity(LIVE, event, event === 2 ? liveTeams : gameweekOne),
   },
   // Over 50 teams: fplAPI sends the first 50 and won't track the league's moves.
   [BIG]: {

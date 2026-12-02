@@ -94,7 +94,16 @@ test("makes someone else's team yours when none is linked", async ({
   await expect(main(page).getByText("Is this your team?")).toHaveCount(0);
 });
 
-test("lists a team's leagues, each opening its standings", async ({ page }) => {
+// The stand-in's gameweek 2 is current and not yet checked by FPL.
+test("marks the gameweek's points live", async ({ page }) => {
+  await page.goto("/teams/123456");
+  const points = main(page).getByRole("definition").last();
+  await expect(points).toHaveText(/^\d+\s+Live$/);
+});
+
+test("lists a team's leagues, private ones opening on their moves", async ({
+  page,
+}) => {
   await page.goto("/teams/123456");
   await expect(main(page).getByRole("heading", { level: 2 })).toHaveText([
     "Leagues",
@@ -118,15 +127,23 @@ test("lists a team's leagues, each opening its standings", async ({ page }) => {
     await expect(leagues.getByRole("link").nth(i)).toHaveAccessibleName(name);
   }
   await expect(leagues.getByRole("link").nth(1)).toHaveText(/^FPLDev\s*1/);
-  await expect(
-    main(page)
-      .getByRole("region", { name: "General leagues" })
-      .getByRole("link"),
-  ).toHaveAccessibleName(/^Overall\s*, rank 1,571,477\s*, up \d+ places$/);
+  const overall = main(page)
+    .getByRole("region", { name: "General leagues" })
+    .getByRole("link");
+  await expect(overall).toHaveAccessibleName(
+    /^Overall\s*, rank 1,571,477\s*, up \d+ places$/,
+  );
+  // A general league is always too big for moves.
+  await expect(overall).toHaveAttribute("href", /\/standings$/);
 
   await leagues.getByRole("link", { name: /FPLDev/ }).click();
-  await expect(page).toHaveURL("/leagues/5508/standings");
+  await expect(page).toHaveURL("/leagues/5508");
   await expect(heading(page)).toHaveText("FPLDev");
+  await expect(
+    page
+      .getByRole("navigation", { name: "League view" })
+      .getByRole("link", { name: "Moves" }),
+  ).toHaveAttribute("aria-current", "page");
 });
 
 test("shows Team not found for a team FPL doesn't have", async ({

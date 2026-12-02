@@ -54,6 +54,7 @@ describe("activityNotice", () => {
         event: 10,
         transfers: [],
         transfers_cost: 0,
+        points_live: false,
       })),
     },
   });

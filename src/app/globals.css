@@ -23,6 +23,7 @@ body {
    Custom properties can't go in a media query, so every rule repeats that query. */
 :root {
   --page-width: 47.5rem;
+  --card-padding-end: 0.75rem;
 }
 
 /* The page container: every page's content goes in <main>. */
@@ -251,6 +252,9 @@ summary:focus-visible {
 }
 
 .stepper-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-weight: 600;
 }
 
@@ -488,6 +492,21 @@ summary:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  /* Lines the Total heading up with the cards' totals. */
+  padding-right: calc(var(--card-padding-end) + 1px);
+}
+
+.list-controls-end {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.total-heading,
+.card-total {
+  width: 2.75rem;
+  flex-shrink: 0;
+  text-align: right;
 }
 
 .text-button {
@@ -515,7 +534,7 @@ summary:focus-visible {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 16px;
-  padding: 0.75rem 0.75rem 0.75rem 1rem;
+  padding: 0.75rem var(--card-padding-end) 0.75rem 1rem;
   display: flex;
   flex-direction: column;
   gap: 0.625rem;
@@ -556,6 +575,38 @@ summary:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.card-points {
+  flex-shrink: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.pill.live {
+  gap: 5px;
+  padding: 2px 8px;
+  background: color-mix(in srgb, var(--warning) 18%, transparent);
+  color: var(--warning);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.pill.live .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+}
+
+.card-total {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.toggle-space {
+  width: 44px;
+  flex-shrink: 0;
 }
 
 .chip {
@@ -732,6 +783,10 @@ summary:focus-visible {
   width: 70%;
 }
 
+.card.placeholder .card-total .bar {
+  width: 100%;
+}
+
 .bar.short,
 .card.placeholder .bar.short {
   width: 40%;
@@ -843,10 +898,19 @@ summary:focus-visible {
 }
 
 .team-stats dd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0.125rem 0 0;
   font-size: 1.125rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+/* As tall as the number beside it. */
+.team-stats .pill.live {
+  align-self: stretch;
+  padding-block: 0;
 }
 
 .leagues-section h2 {
@@ -945,8 +1009,13 @@ summary:focus-visible {
     font-size: 2.5rem;
   }
 
+  :root {
+    --card-padding-end: 0.875rem;
+  }
+
   .card {
-    padding: 0.875rem 0.875rem 0.875rem 1.125rem;
+    padding-left: 1.125rem;
+    padding-block: 0.875rem;
   }
 
   .card-title {

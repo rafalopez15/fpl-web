@@ -53,6 +53,14 @@ const SECTIONS = [
   { kind: "system", title: "General leagues" },
 ] as const;
 
+// A private league opens on its moves. A general league is always far over 50 teams,
+// too big for moves, so it opens on its standings.
+export function leaguePath(league: TeamLeague): string {
+  return league.kind === "system"
+    ? `/leagues/${league.id}/standings`
+    : `/leagues/${league.id}`;
+}
+
 // In fplAPI's order within each section; an empty section is left out.
 export function leagueSections(team: Team) {
   return SECTIONS.map(({ kind, title }) => ({
@@ -107,8 +115,12 @@ export function teamSummary(team: Team): string {
   return parts.length ? parts.join(" · ") : `ID ${team.id}`;
 }
 
-// A dash for what FPL hasn't got yet, e.g. a new team's rank.
-export function teamStats(team: Team): { label: string; value: string }[] {
+// A dash for what FPL hasn't got yet, e.g. a new team's rank. live marks the
+// gameweek's points while they can still change.
+export function teamStats(
+  team: Team,
+  live = false,
+): { label: string; value: string; live?: boolean }[] {
   const value = (n: number | null | undefined) =>
     n == null ? "–" : number.format(n);
   return [
@@ -117,6 +129,7 @@ export function teamStats(team: Team): { label: string; value: string }[] {
     {
       label: team.current_event ? `GW${team.current_event} points` : "Gameweek",
       value: value(team.summary_event_points),
+      ...(live && team.summary_event_points != null && { live }),
     },
   ];
 }
