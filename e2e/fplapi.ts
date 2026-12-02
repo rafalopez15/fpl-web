@@ -5,10 +5,14 @@ import { createServer } from "node:http";
 import type { components } from "../src/lib/fplapi/schema";
 
 type Schemas = components["schemas"];
+type League = Schemas["LeagueStandingsResponse"];
+type TeamActivity = Omit<
+  Schemas["LeagueActivityResponse"]["teams"][number],
+  "event"
+>;
+type Reply = [number, unknown];
 
 const PORT = Number(process.env.FIXTURE_PORT ?? 4010);
-
-const LEAGUE_ID = 5508;
 
 const events: Schemas["EventResponse"][] = [1, 2, 3].map((id) => ({
   id,
@@ -37,60 +41,124 @@ const elements: Schemas["ElementResponse"][] = [
 }));
 
 // Entries are the managers below, so standings rows open real team pages.
-function league(): Schemas["LeagueStandingsResponse"] {
+const standings: League["standings"] = [
+  {
+    entry: 123456,
+    entry_name: "VARiables",
+    rank: 1,
+    last_rank: 2,
+    total: 140,
+    event_total: 70,
+  },
+  {
+    entry: 10,
+    entry_name: "Expected Toulouse",
+    rank: 2,
+    last_rank: 1,
+    total: 120,
+  },
+];
+
+const teams: TeamActivity[] = [
+  {
+    entry: 123456,
+    transfers: [{ element_in: 2, element_out: 3 }],
+    transfers_cost: 4,
+    chip: null,
+    captain: 1,
+    captain_changed: false,
+  },
+  {
+    entry: 10,
+    transfers: [{ element_in: 3, element_out: 1 }],
+    transfers_cost: 0,
+    chip: "wildcard",
+    captain: 4,
+    captain_changed: true,
+  },
+];
+
+function league(id: number, name: string, rest: Partial<League> = {}): League {
   return {
-    id: LEAGUE_ID,
-    name: "FPLDev",
+    id,
+    name,
     last_updated: new Date(Date.now() - 5 * 60_000).toISOString(),
     page: 1,
     has_next: false,
-    standings: [
-      {
-        entry: 123456,
-        entry_name: "VARiables",
-        rank: 1,
-        last_rank: 2,
-        total: 140,
-        event_total: 70,
-      },
-      {
-        entry: 10,
-        entry_name: "Expected Toulouse",
-        rank: 2,
-        last_rank: 1,
-        total: 120,
-      },
-    ],
-    new_entries: [{ entry: 30, entry_name: "Late Arrivals" }],
+    standings,
+    new_entries: [],
     new_entries_has_next: false,
+    ...rest,
   };
 }
 
-function activity(event: number): Schemas["LeagueActivityResponse"] {
-  return {
-    league_id: LEAGUE_ID,
+function activity(
+  league_id: number,
+  event: number,
+  done: TeamActivity[],
+  pending = false,
+): Reply {
+  const body: Schemas["LeagueActivityResponse"] = {
+    league_id,
     event,
-    pending: false,
-    teams: [
-      {
-        entry: 123456,
-        event,
-        transfers: [{ element_in: 2, element_out: 3 }],
-        transfers_cost: 4,
-        chip: null,
-        captain: 1,
-        captain_changed: false,
-      },
-      {
-        entry: 10,
-        event,
-        transfers: [],
-        transfers_cost: 0,
-        chip: "wildcard",
-        captain: 4,
-        captain_changed: true,
-      },
-    ],
+    pending,
+    teams: done.map((t) => ({ ...t, event })),
+  };
+  return [200, body];
+}
+
+// Each scenario is a league id.
+const FPLDEV = 5508;
+const ARRIVING = 5509;
+const BIG = 5510;
+// Any id from 5600 is a league that fails while in `failing`. Each test worker uses
+// its own, so parallel runs don't turn each other's failure on and off.
+const FLAKY = 5600;
+
+const failing = new Set<number>();
+
+const scenarios: Record<
+  number,
+  { league: () => League; activity: (event: number) => Reply }
+> = {
+  // Every team's gameweek is in, and one team joined after it.
+  [FPLDEV]: {
+    league: () =>
+      league(FPLDEV, "FPLDev", {
+        new_entries: [{ entry: 30, entry_name: "Late Arrivals" }],
+      }),
+    activity: (event) => activity(FPLDEV, event, teams),
+  },
+  // One team's gameweek is in, the other's is still being fetched.
+  [ARRIVING]: {
+    league: () => league(ARRIVING, "Still Arriving"),
+    activity: (event) => activity(ARRIVING, event, teams.slice(0, 1), true),
+  },
+  // Over 50 teams: fplAPI sends the first 50 and won't track the league's moves.
+  [BIG]: {
+    league: () =>
+      league(BIG, "Big League", {
+        has_next: true,
+        standings: Array.from({ length: 50 }, (_, i) => ({
+          entry: 1000 + i,
+          entry_name: `Team ${i + 1}`,
+          rank: i + 1,
+          last_rank: i + 1,
+          total: 200 - i,
+        })),
+      }),
+    activity: () => [422, { detail: "League has more than 50 teams" }],
+  },
+};
+
+function scenario(id: number) {
+  if (id < FLAKY || id >= FLAKY + 100) return scenarios[id];
+  return {
+    league: () => league(id, "Flaky"),
+    activity: (event: number): Reply =>
+      failing.has(id)
+        ? [500, { detail: "Internal Server Error" }]
+        : activity(id, event, teams),
   };
 }
 
@@ -108,14 +176,25 @@ const managers: Schemas["ManagerResponse"][] = [
   leagues: [],
 }));
 
-function route(path: string, query: URLSearchParams): [number, unknown] {
+function route(method: string, path: string, query: URLSearchParams): Reply {
+  // Not fplAPI's: tests make a flaky league fail (POST) and recover (DELETE).
+  const flaky = path.match(/^\/failing\/(\d+)$/);
+  if (flaky && method !== "GET") {
+    const id = Number(flaky[1]);
+    if (method === "POST") failing.add(id);
+    else failing.delete(id);
+    return [200, { failing: failing.has(id) }];
+  }
+
   if (path === "/api/events") return [200, events];
   if (path === "/api/elements") return [200, elements];
-  if (path === `/api/leagues/${LEAGUE_ID}`) return [200, league()];
-  if (path === `/api/leagues/${LEAGUE_ID}/activity`) {
+  const leaguePath = path.match(/^\/api\/leagues\/(\d+)(\/activity)?$/);
+  const found = leaguePath && scenario(Number(leaguePath[1]));
+  if (found && !leaguePath[2]) return [200, found.league()];
+  if (found) {
     const event = Number(query.get("event"));
     return events.some((e) => e.id === event && e.id <= 2)
-      ? [200, activity(event)]
+      ? found.activity(event)
       : [404, { detail: "Gameweek not found" }];
   }
   const manager = path.match(/^\/api\/managers\/(\d+)$/);
@@ -133,7 +212,11 @@ function route(path: string, query: URLSearchParams): [number, unknown] {
 
 createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://localhost");
-  const [status, body] = route(url.pathname, url.searchParams);
+  const [status, body] = route(
+    request.method ?? "GET",
+    url.pathname,
+    url.searchParams,
+  );
   response.writeHead(status, { "Content-Type": "application/json" });
   response.end(JSON.stringify(body));
 }).listen(PORT, () => {
