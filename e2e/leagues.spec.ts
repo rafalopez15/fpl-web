@@ -236,3 +236,51 @@ test("serves the league's share image", async ({ page, request }) => {
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toBe("image/png");
 });
+
+test("lists the leagues you opened, most recent first", async ({ page }) => {
+  await page.goto("/leagues");
+  await expect(
+    main(page).getByRole("region", { name: "Recent leagues" }),
+  ).toHaveCount(0);
+
+  await page.goto("/leagues/5509");
+  await expect(heading(page)).toHaveText("Still Arriving");
+  await page.goto("/leagues/999");
+  await page.goto("/leagues/5508/standings");
+  await expect(heading(page)).toHaveText("FPLDev");
+
+  await page.goto("/leagues");
+  const recent = main(page).getByRole("region", { name: "Recent leagues" });
+  await expect(recent.getByRole("link")).toHaveText([
+    /FPLDev\s*3 teams/,
+    /Still Arriving\s*2 teams/,
+  ]);
+  await recent.getByRole("link", { name: /Still Arriving/ }).click();
+  await expect(page).toHaveURL("/leagues/5509");
+});
+
+test("counts opening a league, not a prefetch of its link", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await context.addCookies([{ name: "team", value: "123456", url: baseURL }]);
+  const prefetched = page.waitForResponse(
+    (r) =>
+      new URL(r.url()).pathname.startsWith("/leagues/") &&
+      r.request().headers()["next-router-prefetch"] !== undefined,
+  );
+  await page.goto("/teams/123456");
+  await prefetched;
+  const cookies = await context.cookies();
+  expect(cookies.map((c) => c.name)).not.toContain("leagues");
+
+  await main(page)
+    .getByRole("link", { name: /FPLDev/ })
+    .click();
+  await expect(heading(page)).toHaveText("FPLDev");
+
+  await page.goto("/leagues");
+  const recent = main(page).getByRole("region", { name: "Recent leagues" });
+  await expect(recent.getByRole("link")).toHaveText([/FPLDev/]);
+});

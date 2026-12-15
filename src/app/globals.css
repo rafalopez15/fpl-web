@@ -148,6 +148,10 @@ summary:focus-visible {
   margin: 0.25rem 0 0.75rem;
 }
 
+.league-form ~ .leagues-section {
+  margin-top: 2rem;
+}
+
 .league-form-row {
   display: flex;
   gap: 0.5rem;
@@ -783,6 +787,41 @@ summary:focus-visible {
   width: 70%;
 }
 
+.team-leagues.placeholder li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  box-sizing: content-box;
+  min-height: 44px;
+  padding: 0 1rem;
+}
+
+.team-leagues.placeholder span {
+  filter: blur(6px);
+  user-select: none;
+  animation: pulse 1.4s ease-in-out infinite alternate;
+}
+
+.league-form ~ .leagues-section .team-leagues a {
+  animation: fade-in 0.25s ease-out;
+}
+
+@keyframes pulse {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 0.35;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .card.placeholder .card-total .bar {
   width: 100%;
 }
@@ -1085,5 +1124,10 @@ summary:focus-visible {
   .chevron,
   .card {
     transition: none;
+  }
+
+  .team-leagues.placeholder span,
+  .league-form ~ .leagues-section .team-leagues a {
+    animation: none;
   }
 }
