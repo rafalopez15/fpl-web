@@ -1,14 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-
-// Through the header's links, or the menu on phones.
-async function navigate(page: Page, name: string) {
-  const menu = page.getByRole("button", { name: "Menu" });
-  if (await menu.isVisible()) await menu.click();
-  await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name })
-    .click();
-}
+import { navigate } from "./navigate";
 
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 const current = (page: Page) =>

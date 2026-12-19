@@ -7,6 +7,8 @@ import { teamCount } from "@/lib/moves";
 // so a renamed league shows its new name.
 export const RECENT_LEAGUES_COOKIE = "leagues";
 export const MAX_RECENT_LEAGUES = 5;
+// More than are listed, so ids that turn out missing don't push out real leagues.
+const MAX_STORED_LEAGUES = 10;
 export const RECENT_LEAGUES_TITLE = "Recent leagues";
 
 // "." needs no encoding in a cookie, unlike ",".
@@ -18,18 +20,35 @@ export function parseRecentLeagues(value: string | undefined): number[] {
     .split(SEPARATOR)
     .map(parseLeagueId)
     .filter((id) => id !== null);
-  return [...new Set(ids)].slice(0, MAX_RECENT_LEAGUES);
+  return [...new Set(ids)].slice(0, MAX_STORED_LEAGUES);
 }
 
 export function addRecentLeague(ids: number[], id: number): number[] {
   return [id, ...ids.filter((other) => other !== id)].slice(
     0,
-    MAX_RECENT_LEAGUES,
+    MAX_STORED_LEAGUES,
   );
 }
 
 export function formatRecentLeagues(ids: number[]): string {
   return ids.join(SEPARATOR);
+}
+
+// Browsers cap cookies at 400 days.
+const MAX_AGE = 400 * 24 * 60 * 60;
+
+// The cookie to set when a league is opened, given its current value.
+export function recentLeaguesCookie(current: string | undefined, id: number) {
+  return {
+    name: RECENT_LEAGUES_COOKIE,
+    value: formatRecentLeagues(
+      addRecentLeague(parseRecentLeagues(current), id),
+    ),
+    maxAge: MAX_AGE,
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: process.env.NODE_ENV === "production",
+  };
 }
 
 // The league a page belongs to: its moves, earlier gameweeks or standings.
@@ -59,7 +78,9 @@ export async function loadRecentLeagues(
   const results = await Promise.allSettled(
     ids.map((id) => getRecentLeague(id)),
   );
-  return results.flatMap((result) =>
-    result.status === "fulfilled" && result.value ? [result.value] : [],
-  );
+  return results
+    .flatMap((result) =>
+      result.status === "fulfilled" && result.value ? [result.value] : [],
+    )
+    .slice(0, MAX_RECENT_LEAGUES);
 }

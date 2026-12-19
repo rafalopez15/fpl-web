@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { navigate } from "./navigate";
 
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 // Next keeps visited pages hidden in the DOM, and getByText would match them.
@@ -283,4 +284,52 @@ test("counts opening a league, not a prefetch of its link", async ({
   await page.goto("/leagues");
   const recent = main(page).getByRole("region", { name: "Recent leagues" });
   await expect(recent.getByRole("link")).toHaveText([/FPLDev/]);
+});
+
+test("remembers a league opened with the form", async ({ page }) => {
+  await page.goto("/leagues/5509");
+  await expect(heading(page)).toHaveText("Still Arriving");
+
+  await page.goto("/leagues");
+  await page.getByLabel("Your mini-league").fill("5508");
+  await page.getByRole("button", { name: "Open" }).click();
+  await expect(heading(page)).toHaveText("FPLDev");
+
+  await page.goto("/leagues");
+  const recent = main(page).getByRole("region", { name: "Recent leagues" });
+  await expect(recent.getByRole("link")).toHaveText([
+    /FPLDev/,
+    /Still Arriving/,
+  ]);
+});
+
+test("updates the recent leagues on the way back through the header", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await context.addCookies([{ name: "team", value: "123456", url: baseURL }]);
+  const recent = main(page).getByRole("region", { name: "Recent leagues" });
+
+  await page.goto("/leagues");
+  // The saved team's link replaces the header's fallback as the page streams in.
+  await expect(page.locator('a.nav-link[href="/teams"]')).toHaveCount(0);
+  await navigate(page, "Your team");
+  await main(page)
+    .getByRole("link", { name: /FPLDev/ })
+    .click();
+  await expect(heading(page)).toHaveText("FPLDev");
+  await navigate(page, "Leagues");
+  await expect(recent.getByRole("link")).toHaveText([/FPLDev/]);
+
+  await page.goto("/leagues/5509");
+  await expect(heading(page)).toHaveText("Still Arriving");
+  await page.goto("/leagues");
+  await recent.getByRole("link", { name: /FPLDev/ }).click();
+  await expect(heading(page)).toHaveText("FPLDev");
+  await navigate(page, "Leagues");
+  await expect(recent.getByRole("link")).toHaveText([
+    /FPLDev/,
+    /Still Arriving/,
+  ]);
 });

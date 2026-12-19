@@ -5,6 +5,7 @@ import {
   formatRecentLeagues,
   loadRecentLeagues,
   parseRecentLeagues,
+  recentLeaguesCookie,
   visitedLeagueId,
 } from "@/lib/recent-leagues";
 
@@ -20,7 +21,7 @@ describe("parseRecentLeagues", () => {
     ["5508.abc..0.314", [5508, 314]],
     ["5508.314.5508", [5508, 314]],
     ["99999999999.1", [1]],
-    ["1.2.3.4.5.6.7", [1, 2, 3, 4, 5]],
+    ["1.2.3.4.5.6.7.8.9.10.11", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]],
   ])("reads %j as %j", (value, ids) => {
     expect(parseRecentLeagues(value)).toEqual(ids);
   });
@@ -41,8 +42,25 @@ describe("addRecentLeague", () => {
     expect(addRecentLeague([3, 2, 1], 1)).toEqual([1, 3, 2]);
   });
 
-  it("drops the oldest past five", () => {
-    expect(addRecentLeague([5, 4, 3, 2, 1], 6)).toEqual([6, 5, 4, 3, 2]);
+  it("drops the oldest past ten", () => {
+    expect(addRecentLeague([10, 9, 8, 7, 6, 5, 4, 3, 2, 1], 11)).toEqual([
+      11, 10, 9, 8, 7, 6, 5, 4, 3, 2,
+    ]);
+  });
+});
+
+describe("recentLeaguesCookie", () => {
+  it("adds the league to the stored ones, out of scripts' reach", () => {
+    expect(recentLeaguesCookie("5509.314", 5508)).toMatchObject({
+      name: "leagues",
+      value: "5508.5509.314",
+      httpOnly: true,
+      sameSite: "lax",
+    });
+  });
+
+  it("starts a list on the first visit", () => {
+    expect(recentLeaguesCookie(undefined, 5508).value).toBe("5508");
   });
 });
 
@@ -80,7 +98,7 @@ describe("loadRecentLeagues", () => {
     vi.unstubAllGlobals();
   });
 
-  it("names each league in order, leaving out missing and failing ones", async () => {
+  const stubLeagues = () =>
     vi.stubGlobal(
       "fetch",
       vi.fn<typeof globalThis.fetch>(async (input) => {
@@ -90,10 +108,19 @@ describe("loadRecentLeagues", () => {
         return Response.json(league(id, `League ${id}`));
       }),
     );
+
+  it("names each league in order, leaving out missing and failing ones", async () => {
+    stubLeagues();
     await expect(loadRecentLeagues([2, 404, 500, 1])).resolves.toEqual([
       { id: 2, name: "League 2", teams: "1 team" },
       { id: 1, name: "League 1", teams: "1 team" },
     ]);
+  });
+
+  it("lists five, past any missing ones", async () => {
+    stubLeagues();
+    const leagues = await loadRecentLeagues([404, 1, 500, 2, 3, 4, 5, 6]);
+    expect(leagues.map((l) => l.id)).toEqual([1, 2, 3, 4, 5]);
   });
 
   it("looks nothing up without remembered leagues", async () => {

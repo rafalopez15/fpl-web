@@ -1,9 +1,11 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { pageMetadata } from "@/lib/pages";
 import {
   loadRecentLeagues,
+  MAX_RECENT_LEAGUES,
   parseRecentLeagues,
   RECENT_LEAGUES_COOKIE,
   RECENT_LEAGUES_TITLE,
@@ -26,13 +28,19 @@ export default function Leagues() {
 }
 
 async function RecentLeagues() {
+  // Keeps the browser from reusing an old list on the way back.
+  await connection();
   const ids = parseRecentLeagues(
     (await cookies()).get(RECENT_LEAGUES_COOKIE)?.value,
   );
   if (ids.length === 0) return null;
 
   return (
-    <Suspense fallback={<LoadingLeagues count={ids.length} />}>
+    <Suspense
+      fallback={
+        <LoadingLeagues count={Math.min(ids.length, MAX_RECENT_LEAGUES)} />
+      }
+    >
       <LeagueList ids={ids} />
     </Suspense>
   );
