@@ -1,18 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { navigate } from "./navigate";
 
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 // Next keeps visited pages hidden in the DOM, and getByText would match them.
 const main = (page: Page) => page.getByRole("main");
 const field = (page: Page) => page.getByLabel("Manager ID");
-
-async function navigate(page: Page, name: string) {
-  const menu = page.getByRole("button", { name: "Menu" });
-  if (await menu.isVisible()) await menu.click();
-  await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name })
-    .click();
-}
 
 async function find(page: Page, id: string) {
   await field(page).fill(id);
