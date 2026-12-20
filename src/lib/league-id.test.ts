@@ -137,6 +137,7 @@ describe("openLeagueTarget", () => {
     expect(
       openLeagueTarget("fantasy.premierleague.com/leagues/314/standings/c"),
     ).toEqual({
+      id: 314,
       href: "/leagues/314",
     });
   });

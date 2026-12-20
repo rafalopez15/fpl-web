@@ -55,9 +55,11 @@ function league(id: number | null): LeagueInput {
 // Where the "Your mini-league" field goes, or the message it shows instead.
 export function openLeagueTarget(
   input: string,
-): { href: string } | { error: string } {
+): { id: number; href: string } | { error: string } {
   const parsed = parseLeagueInput(input);
-  if (parsed.kind === "league") return { href: `/leagues/${parsed.id}` };
+  if (parsed.kind === "league") {
+    return { id: parsed.id, href: `/leagues/${parsed.id}` };
+  }
   if (parsed.kind === "head-to-head") {
     return { error: "Head-to-head leagues aren't supported yet." };
   }
