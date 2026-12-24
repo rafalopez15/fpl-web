@@ -128,11 +128,15 @@ const FPLDEV = 5508;
 const ARRIVING = 5509;
 const BIG = 5510;
 const LIVE = 5511;
+const STUCK = 5512;
 // Any id from 5600 is a league that fails while in `failing`. Each test worker uses
 // its own, so parallel runs don't turn each other's failure on and off.
 const FLAKY = 5600;
+// Any id from 5700 is a new league with no moves until a test makes its teams arrive.
+const FILLING = 5700;
 
 const failing = new Set<number>();
+const arrived = new Map<number, number>();
 
 const scenarios: Record<
   number,
@@ -151,6 +155,11 @@ const scenarios: Record<
   [ARRIVING]: {
     league: () => league(ARRIVING, "Still Arriving"),
     activity: (event) => activity(ARRIVING, event, teams.slice(0, 1), true),
+  },
+  // Nothing ever arrives.
+  [STUCK]: {
+    league: () => league(STUCK, "Stuck League"),
+    activity: (event) => activity(STUCK, event, [], true),
   },
   // The gameweek is on, so one team's points are live.
   [LIVE]: {
@@ -177,6 +186,14 @@ const scenarios: Record<
 };
 
 function scenario(id: number) {
+  if (id >= FILLING && id < FILLING + 100) {
+    const count = arrived.get(id) ?? 0;
+    return {
+      league: () => league(id, "Brand New"),
+      activity: (event: number) =>
+        activity(id, event, teams.slice(0, count), count < teams.length),
+    };
+  }
   if (id < FLAKY || id >= FLAKY + 100) return scenarios[id];
   return {
     league: () => league(id, "Flaky"),
@@ -251,6 +268,13 @@ function route(method: string, path: string, query: URLSearchParams): Reply {
     if (method === "POST") failing.add(id);
     else failing.delete(id);
     return [200, { failing: failing.has(id) }];
+  }
+
+  // Nor this: tests set how many of a new league's teams are in.
+  const arrive = path.match(/^\/arrived\/(\d+)\/(\d+)$/);
+  if (arrive && method === "POST") {
+    arrived.set(Number(arrive[1]), Number(arrive[2]));
+    return [200, {}];
   }
 
   if (path === "/api/events") return [200, events];

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Request } from "@playwright/test";
 import { navigate } from "./navigate";
 
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
@@ -188,14 +188,28 @@ test("marks a team that joined after the gameweek", async ({ page }) => {
 });
 
 test("shows which teams' moves are still arriving", async ({ page }) => {
+  await page.clock.install();
   await page.goto(`/leagues/${ARRIVING}`);
   await expect(heading(page)).toHaveText("Still Arriving");
-  await expect(card(page, "Expected Toulouse")).toContainText(
-    "Moves arriving within the hour",
+  const waiting = card(page, "Expected Toulouse");
+  await expect(waiting).toContainText("Moves arriving");
+  await expect(waiting.locator(".blurred-moves")).toBeVisible();
+  await expect(waiting).not.toContainText("pts");
+  await expect(card(page, "VARiables").locator(".blurred-moves")).toHaveCount(
+    0,
   );
-  await expect(card(page, "Expected Toulouse")).not.toContainText("pts");
   await expect(card(page, "VARiables")).toContainText("1 transfer");
   await expect(main(page).getByText("Moves arriving")).toHaveCount(1);
+
+  // Plain text once the page stops refreshing itself.
+  for (let i = 0; i < 15; i++) {
+    await Promise.all([
+      page.waitForRequest(isRefresh(`/leagues/${ARRIVING}`)),
+      page.clock.runFor(12_000),
+    ]);
+  }
+  await expect(waiting).toContainText("Moves arriving within the hour");
+  await expect(main(page).locator(".blurred-moves")).toHaveCount(0);
 });
 
 test("shows the top 50 of a league over 50 teams", async ({ page }) => {
@@ -332,4 +346,83 @@ test("updates the recent leagues on the way back through the header", async ({
     /FPLDev/,
     /Still Arriving/,
   ]);
+});
+
+// A page refreshing itself, not a prefetch of a link to it.
+const isRefresh = (path: string) => (request: Request) => {
+  const headers = request.headers();
+  return (
+    new URL(request.url()).pathname === path &&
+    headers["rsc"] !== undefined &&
+    headers["next-router-prefetch"] === undefined &&
+    headers["next-router-segment-prefetch"] === undefined
+  );
+};
+
+test("shows a new league's moves as they arrive, without reloading", async ({
+  page,
+  request,
+}, testInfo) => {
+  const id = 5700 + testInfo.workerIndex;
+  const arrive = (teams: number) =>
+    request.post(`${STAND_IN}/arrived/${id}/${teams}`);
+  await arrive(0);
+  await page.clock.install();
+  await page.goto(`/leagues/${id}`);
+  const notice = main(page).getByText(/They'll show here in about a minute/);
+  await expect(notice).toBeVisible();
+
+  await arrive(1);
+  await page.clock.fastForward(12_000);
+  await expect(main(page).getByText("Isak")).toBeVisible();
+  await expect(notice).toHaveCount(0);
+  await expect(main(page).getByText(/Moves arriving/)).toHaveCount(1);
+
+  await arrive(2);
+  await page.clock.fastForward(12_000);
+  await expect(main(page).getByText(/Moves arriving/)).toHaveCount(0);
+
+  let refreshes = 0;
+  page.on("request", (r) => {
+    if (isRefresh(`/leagues/${id}`)(r)) refreshes += 1;
+  });
+  await page.clock.runFor(30_000);
+  expect(refreshes).toBe(0);
+});
+
+test("stops refreshing a league that stays pending", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/leagues/5512");
+  const notice = main(page).getByText(/We're fetching this league's moves/);
+  for (let i = 0; i < 15; i++) {
+    await expect(notice).toContainText("in about a minute");
+    await expect(main(page).locator(".blurred-moves")).toHaveCount(2);
+    await Promise.all([
+      page.waitForRequest(isRefresh("/leagues/5512")),
+      page.clock.runFor(12_000),
+    ]);
+  }
+  await expect(notice).toContainText("Check back within the hour.");
+  await expect(main(page).locator(".blurred-moves")).toHaveCount(0);
+
+  let refreshes = 0;
+  page.on("request", (r) => {
+    if (isRefresh("/leagues/5512")(r)) refreshes += 1;
+  });
+  await page.clock.runFor(60_000);
+  expect(refreshes).toBe(0);
+});
+
+test("doesn't refresh an earlier gameweek that's pending", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/leagues/5512/gameweeks/1");
+  await expect(
+    main(page).getByText(/Check back within the hour/),
+  ).toBeVisible();
+  let refreshes = 0;
+  page.on("request", (r) => {
+    if (isRefresh("/leagues/5512/gameweeks/1")(r)) refreshes += 1;
+  });
+  await page.clock.runFor(30_000);
+  expect(refreshes).toBe(0);
 });
