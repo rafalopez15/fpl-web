@@ -797,10 +797,18 @@ summary:focus-visible {
   padding: 0 1rem;
 }
 
-.team-leagues.placeholder span {
+.team-leagues.placeholder span,
+.blurred-moves {
   filter: blur(6px);
   user-select: none;
   animation: pulse 1.4s ease-in-out infinite alternate;
+}
+
+/* The same gap as between a real card's parts. */
+.blurred-moves {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
 }
 
 .league-form ~ .leagues-section .team-leagues a {
@@ -1127,6 +1135,7 @@ summary:focus-visible {
   }
 
   .team-leagues.placeholder span,
+  .blurred-moves,
   .league-form ~ .leagues-section .team-leagues a {
     animation: none;
   }

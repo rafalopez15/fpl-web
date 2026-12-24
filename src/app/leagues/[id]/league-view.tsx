@@ -12,6 +12,7 @@ import {
 import { resolveLeaguePage } from "@/lib/league-page";
 import {
   ARRIVING,
+  ARRIVING_SOON,
   buildCards,
   CAPTAIN,
   type Card,
@@ -40,6 +41,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "@/components/icons";
+import { PendingMoves, PendingNotice, WhileRefreshing } from "./pending-moves";
 import { ShareButton } from "./share-button";
 import { ViewSwitch } from "./view-switch";
 
@@ -85,47 +87,56 @@ async function League({ params }: { params: Params }) {
   const names = activity?.teams.length ? await getPlayerNames() : {};
   const cards = buildCards(league, activity, names);
   const notice = activityNotice(result);
+  // Earlier gameweeks fill in hourly, too slow to wait for.
+  const refreshing = activity?.pending === true && event === latest;
   const collapsible = cards.filter((c) => c.transfers.length > 0);
 
   return (
-    <CollapseProvider entries={collapsible.map((c) => c.entry)}>
-      {event !== null && latest !== null && (
-        <GameweekBar
-          leagueId={league.id}
-          event={event}
-          latest={latest}
-          deadline={deadline}
-          live={cards.some((c) => c.live)}
-        />
-      )}
-      <main className="league">
-        <div className="league-header">
-          <div>
-            <p className="muted small">Mini-league · {teamCount(league)}</p>
-            <h1>{league.name}</h1>
+    <PendingMoves active={refreshing}>
+      <CollapseProvider entries={collapsible.map((c) => c.entry)}>
+        {event !== null && latest !== null && (
+          <GameweekBar
+            leagueId={league.id}
+            event={event}
+            latest={latest}
+            deadline={deadline}
+            live={cards.some((c) => c.live)}
+          />
+        )}
+        <main className="league">
+          <div className="league-header">
+            <div>
+              <p className="muted small">Mini-league · {teamCount(league)}</p>
+              <h1>{league.name}</h1>
+            </div>
+            <ShareButton title={shareTitle(league.name, event)} />
           </div>
-          <ShareButton title={shareTitle(league.name, event)} />
-        </div>
-        <ViewSwitch leagueId={league.id} current="moves" />
-        <div className="list-controls">
-          <span className="muted small">{STANDINGS_ORDER}</span>
-          <div className="list-controls-end">
-            {collapsible.length > 0 && <CollapseAllButton />}
-            {/* Each card names its total for screen readers. */}
-            <span className="muted small total-heading" aria-hidden="true">
-              {TOTAL}
-            </span>
+          <ViewSwitch leagueId={league.id} current="moves" />
+          <div className="list-controls">
+            <span className="muted small">{STANDINGS_ORDER}</span>
+            <div className="list-controls-end">
+              {collapsible.length > 0 && <CollapseAllButton />}
+              {/* Each card names its total for screen readers. */}
+              <span className="muted small total-heading" aria-hidden="true">
+                {TOTAL}
+              </span>
+            </div>
           </div>
-        </div>
-        {notice && <p className="notice">{notice}</p>}
-        <ol className="cards">
-          {cards.map((card) => (
-            <TeamCard key={card.entry} card={card} />
-          ))}
-        </ol>
-        <p className="muted small footer">{footerNote(league)}</p>
-      </main>
-    </CollapseProvider>
+          {notice &&
+            (refreshing ? (
+              <PendingNotice />
+            ) : (
+              <p className="notice">{notice}</p>
+            ))}
+          <ol className="cards">
+            {cards.map((card) => (
+              <TeamCard key={card.entry} card={card} refreshing={refreshing} />
+            ))}
+          </ol>
+          <p className="muted small footer">{footerNote(league)}</p>
+        </main>
+      </CollapseProvider>
+    </PendingMoves>
   );
 }
 
@@ -194,7 +205,13 @@ function GameweekBar({
   );
 }
 
-function TeamCard({ card }: { card: Card }) {
+function TeamCard({ card, refreshing }: { card: Card; refreshing: boolean }) {
+  const arriving = card.state === "pending" && (
+    <p className="card-state">
+      <span className="dot" aria-hidden="true" />
+      {ARRIVING}
+    </p>
+  );
   const listId = `transfers-${card.entry}`;
   const points = pointsLabel(card);
   return (
@@ -267,16 +284,46 @@ function TeamCard({ card }: { card: Card }) {
         </Collapsible>
       )}
 
-      {card.state === "pending" && (
-        <p className="card-state">
-          <span className="dot" aria-hidden="true" />
-          {ARRIVING}
-        </p>
+      {refreshing && card.state !== "done" ? (
+        <WhileRefreshing fallback={arriving}>
+          {/* With no team in yet, the notice says it once for all the cards. */}
+          {card.state === "pending" && (
+            <span className="visually-hidden">{ARRIVING_SOON}</span>
+          )}
+          <BlurredMoves />
+        </WhileRefreshing>
+      ) : (
+        arriving
       )}
       {card.state === "joined-later" && (
         <p className="card-state">{NOT_PLAYING}</p>
       )}
     </li>
+  );
+}
+
+// Stand-ins for a team's moves, blurred past reading.
+function BlurredMoves() {
+  return (
+    <div className="blurred-moves" aria-hidden="true">
+      <div className="summary">
+        <span className="pill">1 transfer</span>
+        <span className="pill">Captain name</span>
+      </div>
+      <div className="transfers">
+        <div className="transfer">
+          <span className="transfer-in">
+            <ArrowUp />
+            <span>Player in</span>
+          </span>
+          <span className="transfer-for">for</span>
+          <span className="transfer-out">
+            <ArrowDown />
+            <span>Player out</span>
+          </span>
+        </div>
+      </div>
+    </div>
   );
 }
 
