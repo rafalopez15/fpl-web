@@ -16,6 +16,14 @@ export async function getLatestGameweek(): Promise<number | null> {
 
 export const LIVE = "Live";
 
+export const JUMP_TO_LATEST = "Latest";
+export const JUMP_TO_LATEST_LABEL = "Latest gameweek";
+
+// Only from two or more gameweeks back: from one, the next arrow already goes there.
+export function canJumpToLatest(event: number, latest: number): boolean {
+  return latest - event > 1;
+}
+
 // The current gameweek while its points can still change, until FPL has checked its
 // data: the rule fplAPI uses for points_live. Null when it can't tell, since the
 // marker isn't worth failing a page for.
