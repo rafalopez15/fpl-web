@@ -113,11 +113,13 @@ function activity(
   event: number,
   done: TeamActivity[],
   pending = false,
+  isNew = pending,
 ): Reply {
   const body: Schemas["LeagueActivityResponse"] = {
     league_id,
     event,
     pending,
+    new: isNew,
     teams: done.map((t) => ({ ...t, event })),
   };
   return [200, body];
@@ -129,10 +131,12 @@ const ARRIVING = 5509;
 const BIG = 5510;
 const LIVE = 5511;
 const STUCK = 5512;
+const WAITING = 5513;
 // Any id from 5600 is a league that fails while in `failing`. Each test worker uses
 // its own, so parallel runs don't turn each other's failure on and off.
 const FLAKY = 5600;
 // Any id from 5700 is a new league with no moves until a test makes its teams arrive.
+// It fails while in `failing` too.
 const FILLING = 5700;
 
 const failing = new Set<number>();
@@ -160,6 +164,11 @@ const scenarios: Record<
   [STUCK]: {
     league: () => league(STUCK, "Stuck League"),
     activity: (event) => activity(STUCK, event, [], true),
+  },
+  // Known already: waiting for the hourly pass after a deadline.
+  [WAITING]: {
+    league: () => league(WAITING, "Waiting League"),
+    activity: (event) => activity(WAITING, event, [], true, false),
   },
   // The gameweek is on, so one team's points are live.
   [LIVE]: {
@@ -190,8 +199,10 @@ function scenario(id: number) {
     const count = arrived.get(id) ?? 0;
     return {
       league: () => league(id, "Brand New"),
-      activity: (event: number) =>
-        activity(id, event, teams.slice(0, count), count < teams.length),
+      activity: (event: number): Reply =>
+        failing.has(id)
+          ? [503, { detail: "FPL data is currently unavailable" }]
+          : activity(id, event, teams.slice(0, count), count < teams.length),
     };
   }
   if (id < FLAKY || id >= FLAKY + 100) return scenarios[id];

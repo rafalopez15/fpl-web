@@ -9,7 +9,13 @@ afterEach(() => {
 });
 
 describe("getActivity", () => {
-  const activity = { league_id: 5508, event: 10, pending: false, teams: [] };
+  const activity = {
+    league_id: 5508,
+    event: 10,
+    pending: false,
+    new: false,
+    teams: [],
+  };
 
   it("returns the gameweek's activity", async () => {
     const fetch = respond(200, activity);
@@ -49,6 +55,7 @@ describe("activityNotice", () => {
       league_id: 5508,
       event: 10,
       pending,
+      new: false,
       teams: Array.from({ length: teams }, (_, i) => ({
         entry: i,
         event: 10,

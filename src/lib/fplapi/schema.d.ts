@@ -387,8 +387,8 @@ export interface paths {
          *
          *     Read from the hourly gameweek pass. Until it stores a team's final points for the
          *     latest gameweek, points are live from FPL's standings, before any hit, with
-         *     points_live true. A league's first request starts tracking it and answers
-         *     pending until the next pass.
+         *     points_live true. A league's first request starts tracking it and the new-league
+         *     pass, and answers pending until that has stored the latest gameweek.
          *
          *     404: unknown league (head-to-head too) or gameweek, or deadline not passed. 422:
          *     over 50 teams. 429: tracking limit reached. 503: FPL down when checking a new
@@ -833,6 +833,10 @@ export interface components {
          *     pending is true while the gameweek pass hasn't reached every team for this
          *     gameweek, e.g. for a league requested for the first time; teams it has reached
          *     are listed already.
+         *
+         *     new is true while a pending league was first tracked in the last few minutes, so
+         *     the new-league pass is storing it now. Otherwise a pending league waits for the
+         *     hourly pass.
          */
         LeagueActivityResponse: {
             /** League Id */
@@ -841,6 +845,11 @@ export interface components {
             event: number;
             /** Pending */
             pending: boolean;
+            /**
+             * New
+             * @default false
+             */
+            new: boolean;
             /**
              * Teams
              * @default []
