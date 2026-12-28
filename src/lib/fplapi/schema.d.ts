@@ -359,6 +359,12 @@ export interface paths {
          * @description Get a page of a classic league's standings, by rank. Never managers' real
          *     names.
          *
+         *     With event, for a gameweek before the latest: the table as it stood after it, for
+         *     the teams in the league today, with ranks and the ranks before. It's worked out
+         *     from stored totals and ignores page. A league's first request starts tracking it,
+         *     and answers pending until its totals are stored. 404: unknown gameweek, or
+         *     deadline not passed. 422: over 50 teams. 429: tracking limit reached.
+         *
          *     A page past the end has no standings. Returns 404 if FPL has no such classic
          *     league (head-to-head ones included). If FPL can't be reached, returns the first
          *     page's last copy saved, with X-Data-Stale-As-Of, or 503 without one or for any
@@ -890,6 +896,8 @@ export interface components {
              * @default false
              */
             new_entries_has_next: boolean;
+            /** Start Event */
+            start_event?: number | null;
         };
         /**
          * LiveElementResponse
@@ -1112,6 +1120,56 @@ export interface components {
             total_points?: number | null;
             /** Rank */
             rank?: number | null;
+        };
+        /**
+         * PastStandingsResponse
+         * @description A league's table as it stood after an earlier gameweek, for the teams in it
+         *     today. All on one page, without last_updated or new entries.
+         *
+         *     pending is true, with no standings, until the gameweek pass has read every team's
+         *     totals. A team created after the gameweek has a null total, rank and event_total.
+         */
+        PastStandingsResponse: {
+            /** Id */
+            id: number;
+            /** Name */
+            name?: string | null;
+            /** Last Updated */
+            last_updated?: string | null;
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Has Next
+             * @default false
+             */
+            has_next: boolean;
+            /**
+             * Standings
+             * @default []
+             */
+            standings: components["schemas"]["Standing"][];
+            /**
+             * New Entries
+             * @default []
+             */
+            new_entries: components["schemas"]["NewEntry"][];
+            /**
+             * New Entries Has Next
+             * @default false
+             */
+            new_entries_has_next: boolean;
+            /** Start Event */
+            start_event?: number | null;
+            /** Event */
+            event: number;
+            /**
+             * Pending
+             * @default false
+             */
+            pending: boolean;
         };
         /**
          * Pick
@@ -1800,6 +1858,8 @@ export interface operations {
             query?: {
                 /** @description The page, 50 teams each */
                 page?: number;
+                /** @description An earlier gameweek, for the table after it */
+                event?: number | null;
             };
             header?: never;
             path: {
@@ -1816,7 +1876,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LeagueStandingsResponse"];
+                    "application/json": components["schemas"]["PastStandingsResponse"] | components["schemas"]["LeagueStandingsResponse"];
                 };
             };
             /** @description Validation Error */
