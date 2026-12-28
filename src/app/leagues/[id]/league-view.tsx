@@ -26,6 +26,7 @@ import {
   transferCount,
 } from "@/lib/moves";
 import { SITE_NAME } from "@/lib/pages";
+import { movesProgress } from "@/lib/pending";
 import { getPlayerNames } from "@/lib/players";
 import { shareDescription, shareTitle } from "@/lib/share";
 import { pointsText } from "@/lib/standings";
@@ -41,7 +42,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "@/components/icons";
-import { PendingMoves, PendingNotice, WhileRefreshing } from "./pending-moves";
+import { PendingMoves, PendingNotice, WhileChecking } from "./pending-moves";
 import { ShareButton } from "./share-button";
 import { ViewSwitch } from "./view-switch";
 
@@ -87,12 +88,17 @@ async function League({ params }: { params: Params }) {
   const names = activity?.teams.length ? await getPlayerNames() : {};
   const cards = buildCards(league, activity, names);
   const notice = activityNotice(result);
+  const progress = activity && movesProgress(activity);
   // Earlier gameweeks fill in hourly, too slow to wait for.
-  const refreshing = activity?.pending === true && event === latest;
+  const checking =
+    progress?.arrivingSoon === true && event !== null && event === latest;
   const collapsible = cards.filter((c) => c.transfers.length > 0);
 
   return (
-    <PendingMoves active={refreshing}>
+    <PendingMoves
+      checkPath={checking ? gameweekPath(league.id, event) : null}
+      teams={progress?.teams ?? 0}
+    >
       <CollapseProvider entries={collapsible.map((c) => c.entry)}>
         {event !== null && latest !== null && (
           <GameweekBar
@@ -123,14 +129,10 @@ async function League({ params }: { params: Params }) {
             </div>
           </div>
           {notice &&
-            (refreshing ? (
-              <PendingNotice />
-            ) : (
-              <p className="notice">{notice}</p>
-            ))}
+            (checking ? <PendingNotice /> : <p className="notice">{notice}</p>)}
           <ol className="cards">
             {cards.map((card) => (
-              <TeamCard key={card.entry} card={card} refreshing={refreshing} />
+              <TeamCard key={card.entry} card={card} checking={checking} />
             ))}
           </ol>
           <p className="muted small footer">{footerNote(league)}</p>
@@ -205,7 +207,7 @@ function GameweekBar({
   );
 }
 
-function TeamCard({ card, refreshing }: { card: Card; refreshing: boolean }) {
+function TeamCard({ card, checking }: { card: Card; checking: boolean }) {
   const arriving = card.state === "pending" && (
     <p className="card-state">
       <span className="dot" aria-hidden="true" />
@@ -284,14 +286,14 @@ function TeamCard({ card, refreshing }: { card: Card; refreshing: boolean }) {
         </Collapsible>
       )}
 
-      {refreshing && card.state !== "done" ? (
-        <WhileRefreshing fallback={arriving}>
+      {checking && card.state !== "done" ? (
+        <WhileChecking fallback={arriving}>
           {/* With no team in yet, the notice says it once for all the cards. */}
           {card.state === "pending" && (
             <span className="visually-hidden">{ARRIVING_SOON}</span>
           )}
           <BlurredMoves />
-        </WhileRefreshing>
+        </WhileChecking>
       ) : (
         arriving
       )}

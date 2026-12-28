@@ -69,7 +69,7 @@ export function pointsLabel(
 export const TOTAL = "Total";
 
 export const ARRIVING = "Moves arriving within the hour";
-// For screen readers, while the page refreshes itself.
+// For screen readers, while the page checks for moves.
 export const ARRIVING_SOON = "Moves arriving";
 export const NOT_PLAYING = "Joined after this gameweek";
 
