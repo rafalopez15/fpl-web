@@ -14,16 +14,19 @@ type Reply = [number, unknown];
 
 const PORT = Number(process.env.FIXTURE_PORT ?? 4010);
 
-const events: Schemas["EventResponse"][] = [1, 2, 3].map((id) => ({
+// Two gameweeks are over, so the second one's table has moves from the first.
+const CURRENT = 3;
+
+const events: Schemas["EventResponse"][] = [1, 2, 3, 4].map((id) => ({
   id,
   name: `Gameweek ${id}`,
   deadline_time: `2026-08-${15 + 7 * (id - 1)}T10:00:00Z`,
   deadline_time_epoch: 0,
-  finished: id < 2,
-  data_checked: id < 2,
-  is_previous: id === 1,
-  is_current: id === 2,
-  is_next: id === 3,
+  finished: id < CURRENT,
+  data_checked: id < CURRENT,
+  is_previous: id === CURRENT - 1,
+  is_current: id === CURRENT,
+  is_next: id === CURRENT + 1,
 }));
 
 const elements: Schemas["ElementResponse"][] = [
@@ -83,7 +86,7 @@ const teams: TeamActivity[] = [
 ];
 
 // An earlier gameweek's final points, unlike the latest's.
-const gameweekOne: TeamActivity[] = [
+const earlierTeams: TeamActivity[] = [
   { ...teams[0], points: 47 },
   { ...teams[1], points: 39 },
 ];
@@ -125,6 +128,39 @@ function activity(
   return [200, body];
 }
 
+type Row = [
+  entry: number,
+  name: string,
+  rank: number | null,
+  last_rank: number | null,
+  event_total: number | null,
+  total: number | null,
+];
+
+// A table as of an earlier gameweek.
+function past(id: number, event: number, rows: Row[], pending = false): Reply {
+  const body: Schemas["PastStandingsResponse"] = {
+    id,
+    event,
+    pending,
+    page: 1,
+    has_next: false,
+    standings: rows.map(
+      ([entry, entry_name, rank, last_rank, event_total, total]) => ({
+        entry,
+        entry_name,
+        rank,
+        last_rank,
+        event_total,
+        total,
+      }),
+    ),
+    new_entries: [],
+    new_entries_has_next: false,
+  };
+  return [200, body];
+}
+
 // Each scenario is a league id.
 const FPLDEV = 5508;
 const ARRIVING = 5509;
@@ -132,6 +168,8 @@ const BIG = 5510;
 const LIVE = 5511;
 const STUCK = 5512;
 const WAITING = 5513;
+const MOVED = 5514;
+const LATE_START = 5515;
 // Any id from 5600 is a league that fails while in `failing`. Each test worker uses
 // its own, so parallel runs don't turn each other's failure on and off.
 const FLAKY = 5600;
@@ -144,7 +182,12 @@ const arrived = new Map<number, number>();
 
 const scenarios: Record<
   number,
-  { league: () => League; activity: (event: number) => Reply }
+  {
+    league: () => League;
+    activity: (event: number) => Reply;
+    // Pending without it.
+    past?: (event: number) => Reply;
+  }
 > = {
   // Every team's gameweek is in, and one team joined after it.
   [FPLDEV]: {
@@ -153,7 +196,7 @@ const scenarios: Record<
         new_entries: [{ entry: 30, entry_name: "Late Arrivals" }],
       }),
     activity: (event) =>
-      activity(FPLDEV, event, event === 1 ? gameweekOne : teams),
+      activity(FPLDEV, event, event === CURRENT ? teams : earlierTeams),
   },
   // One team's gameweek is in, the other's is still being fetched.
   [ARRIVING]: {
@@ -175,7 +218,7 @@ const scenarios: Record<
     league: () => league(LIVE, "Live League"),
     // Like fplAPI, only the latest gameweek's points are live.
     activity: (event) =>
-      activity(LIVE, event, event === 2 ? liveTeams : gameweekOne),
+      activity(LIVE, event, event === CURRENT ? liveTeams : earlierTeams),
   },
   // Over 50 teams: fplAPI sends the first 50 and won't track the league's moves.
   [BIG]: {
@@ -191,6 +234,63 @@ const scenarios: Record<
         })),
       }),
     activity: () => [422, { detail: "League has more than 50 teams" }],
+    past: () => [
+      422,
+      { detail: "Past standings need a league of 50 teams or fewer" },
+    ],
+  },
+  // The order changes each gameweek. In gameweek 2 two teams tie, and one hasn't been
+  // created yet.
+  [MOVED]: {
+    league: () =>
+      league(MOVED, "Moving League", {
+        standings: [
+          ...standings,
+          {
+            entry: 20,
+            entry_name: "Level Pegging",
+            rank: 3,
+            last_rank: 1,
+            total: 110,
+          },
+          {
+            entry: 21,
+            entry_name: "Started Late",
+            rank: 4,
+            last_rank: 0,
+            total: 30,
+          },
+        ],
+      }),
+    activity: (event) => activity(MOVED, event, teams),
+    past: (event) =>
+      past(
+        MOVED,
+        event,
+        event === 1
+          ? [
+              [123456, "VARiables", 1, null, 50, 50],
+              [20, "Level Pegging", 2, null, 45, 45],
+              [10, "Expected Toulouse", 3, null, 40, 40],
+              [21, "Started Late", null, null, null, null],
+            ]
+          : [
+              [10, "Expected Toulouse", 1, 3, 40, 80],
+              [20, "Level Pegging", 1, 2, 35, 80],
+              [123456, "VARiables", 3, 1, 20, 70],
+              [21, "Started Late", null, null, null, null],
+            ],
+      ),
+  },
+  // Counts points from gameweek 2.
+  [LATE_START]: {
+    league: () => league(LATE_START, "Late Starters", { start_event: 2 }),
+    activity: (event) => activity(LATE_START, event, teams),
+    past: (event) =>
+      past(LATE_START, event, [
+        [10, "Expected Toulouse", 1, null, 58, 58],
+        [123456, "VARiables", 2, null, 47, 47],
+      ]),
   },
 };
 
@@ -237,7 +337,7 @@ function manager(
   return {
     id,
     name,
-    current_event: 2,
+    current_event: CURRENT,
     summary_overall_points: points,
     summary_overall_rank: rank,
     summary_event_points: event,
@@ -292,10 +392,15 @@ function route(method: string, path: string, query: URLSearchParams): Reply {
   if (path === "/api/elements") return [200, elements];
   const leaguePath = path.match(/^\/api\/leagues\/(\d+)(\/activity)?$/);
   const found = leaguePath && scenario(Number(leaguePath[1]));
-  if (found && !leaguePath[2]) return [200, found.league()];
+  if (found && !leaguePath[2]) {
+    const event = Number(query.get("event") ?? CURRENT);
+    if (event >= CURRENT) return [200, found.league()];
+    const { past: table } = found as (typeof scenarios)[number];
+    return table?.(event) ?? past(Number(leaguePath[1]), event, [], true);
+  }
   if (found) {
     const event = Number(query.get("event"));
-    return events.some((e) => e.id === event && e.id <= 2)
+    return events.some((e) => e.id === event && e.id <= CURRENT)
       ? found.activity(event)
       : [404, { detail: "Gameweek not found" }];
   }

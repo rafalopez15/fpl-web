@@ -69,6 +69,7 @@ describe("visitedLeagueId", () => {
     ["/leagues/5508", 5508],
     ["/leagues/5508/", 5508],
     ["/leagues/5508/standings", 5508],
+    ["/leagues/5508/standings/gameweeks/3", 5508],
     ["/leagues/5508/gameweeks/3", 5508],
     ["/leagues", null],
     ["/leagues/abc", null],

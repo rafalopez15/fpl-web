@@ -1,14 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { activityNotice, getActivity } from "@/lib/activity";
-import {
-  formatDeadline,
-  gameweekPath,
-  getDeadline,
-  LIVE,
-} from "@/lib/gameweeks";
+import { gameweekPath, getDeadline } from "@/lib/gameweeks";
 import { resolveLeaguePage } from "@/lib/league-page";
 import {
   ARRIVING,
@@ -36,12 +30,8 @@ import {
   CollapseAllButton,
   CollapseProvider,
 } from "./collapse";
-import {
-  ArrowDown,
-  ArrowUp,
-  ChevronLeft,
-  ChevronRight,
-} from "@/components/icons";
+import { ArrowDown, ArrowUp } from "@/components/icons";
+import { GameweekBar } from "./gameweek-bar";
 import { PendingMoves, PendingNotice, WhileChecking } from "./pending-moves";
 import { ShareButton } from "./share-button";
 import { ViewSwitch } from "./view-switch";
@@ -102,8 +92,9 @@ async function League({ params }: { params: Params }) {
       <CollapseProvider entries={collapsible.map((c) => c.entry)}>
         {event !== null && latest !== null && (
           <GameweekBar
-            leagueId={league.id}
+            path={(n) => gameweekPath(league.id, n)}
             event={event}
+            first={1}
             latest={latest}
             deadline={deadline}
             live={cards.some((c) => c.live)}
@@ -139,71 +130,6 @@ async function League({ params }: { params: Params }) {
         </main>
       </CollapseProvider>
     </PendingMoves>
-  );
-}
-
-function GameweekBar({
-  leagueId,
-  event,
-  latest,
-  deadline,
-  live,
-}: {
-  leagueId: number;
-  event: number;
-  latest: number;
-  deadline: string | null;
-  // Some team's points for the gameweek can still change.
-  live: boolean;
-}) {
-  return (
-    <div className="gameweek-bar">
-      <nav className="stepper" aria-label="Gameweek">
-        {event > 1 ? (
-          <Link
-            href={gameweekPath(leagueId, event - 1)}
-            className="icon-button"
-            aria-label={`Gameweek ${event - 1}`}
-          >
-            <ChevronLeft />
-          </Link>
-        ) : (
-          <span className="icon-button disabled" aria-hidden="true">
-            <ChevronLeft />
-          </span>
-        )}
-        <div className="stepper-current" aria-current="page">
-          <span className="stepper-title">
-            Gameweek {event}
-            {/* Keeps "Gameweek 2 Live" three words for screen readers and copying. */}
-            {live && " "}
-            {live && (
-              <span className="pill live">
-                <span className="dot" aria-hidden="true" />
-                {LIVE}
-              </span>
-            )}
-          </span>
-          {deadline && (
-            <span className="muted small">{formatDeadline(deadline)}</span>
-          )}
-        </div>
-        {event < latest ? (
-          <Link
-            href={gameweekPath(leagueId, event + 1)}
-            className="icon-button"
-            aria-label={`Gameweek ${event + 1}`}
-          >
-            <ChevronRight />
-          </Link>
-        ) : (
-          // The latest gameweek past its deadline: nothing after it to show yet.
-          <span className="icon-button disabled" aria-hidden="true">
-            <ChevronRight />
-          </span>
-        )}
-      </nav>
-    </div>
   );
 }
 

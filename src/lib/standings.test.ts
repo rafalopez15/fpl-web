@@ -10,6 +10,7 @@ import {
   rankText,
   standingsTitle,
   updatedText,
+  yourPastRankText,
   yourRankText,
 } from "@/lib/standings";
 import type { TeamLeague } from "@/lib/teams";
@@ -46,6 +47,12 @@ describe("leagueViews", () => {
 describe("standingsTitle", () => {
   it("names the league", () => {
     expect(standingsTitle("FPLDev")).toBe("FPLDev standings");
+  });
+
+  it("names the gameweek of a past table", () => {
+    expect(standingsTitle("FPLDev", 3)).toBe(
+      "FPLDev standings after Gameweek 3",
+    );
   });
 });
 
@@ -110,6 +117,26 @@ describe("yourRankText", () => {
     expect(yourRankText(null)).toBeNull();
     expect(yourRankText(yours(3, 12), { rank: 0 })).toBeNull();
     expect(yourRankText(null, { rank: 2 })).toBeNull();
+  });
+});
+
+describe("yourPastRankText", () => {
+  const row = (entry: number, rank: number | null) => ({
+    ...standing(rank, null),
+    entry,
+  });
+  // Two teams tied, and one created after the gameweek.
+  const table = [row(1, 1), row(2, 1), row(3, 3), row(4, null)];
+
+  it("counts the teams ranked then", () => {
+    expect(yourPastRankText(table, 2)).toBe("1 of 3");
+    expect(yourPastRankText(table, 3)).toBe("3 of 3");
+  });
+
+  it("is null for a team not ranked then, or not in the league", () => {
+    expect(yourPastRankText(table, 4)).toBeNull();
+    expect(yourPastRankText(table, 9)).toBeNull();
+    expect(yourPastRankText(table, null)).toBeNull();
   });
 });
 

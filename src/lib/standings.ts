@@ -22,8 +22,10 @@ export function leagueViews(
 
 export const VIEW_SWITCH_LABEL = "League view";
 
-export function standingsTitle(leagueName: string): string {
-  return `${leagueName} standings`;
+// With a gameweek for a past table, e.g. "FPLDev standings after Gameweek 3".
+export function standingsTitle(leagueName: string, event?: number): string {
+  const title = `${leagueName} standings`;
+  return event === undefined ? title : `${title} after Gameweek ${event}`;
 }
 
 export const STANDINGS_COLUMNS = {
@@ -79,6 +81,16 @@ export function yourRankText(
   if (!yours || !rank) return null;
   const text = shortNumber(rank);
   return yours.size ? `${text} of ${shortNumber(yours.size)}` : text;
+}
+
+// "2 of 12" in a past table, out of the teams ranked then. Null when yours wasn't.
+export function yourPastRankText(
+  standings: Standing[],
+  yourTeam: number | null,
+): string | null {
+  const row = standings.find((s) => s.entry === yourTeam);
+  const size = standings.filter((s) => s.rank).length;
+  return row ? yourRankText({ rank: null, size }, row) : null;
 }
 
 export function pointsText(points: number | null | undefined): string {

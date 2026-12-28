@@ -12,7 +12,8 @@ export async function getLeague(id: number): Promise<League | null> {
     params: { path: { league_id: id } },
   });
   if (response.status === 404) return null;
-  if (!data)
+  // Only a past gameweek's table has an event, and this doesn't ask for one.
+  if (!data || "event" in data)
     throw new Error(`fplAPI returned ${response.status} for league ${id}`);
   return data;
 }

@@ -51,10 +51,10 @@ export function recentLeaguesCookie(current: string | undefined, id: number) {
   };
 }
 
-// The league a page belongs to: its moves, earlier gameweeks or standings.
+// The league a page belongs to: its moves or standings, for any gameweek.
 export function visitedLeagueId(pathname: string): number | null {
   const match = pathname.match(
-    /^\/leagues\/([^/]+)(?:\/standings|\/gameweeks\/[^/]+)?\/?$/,
+    /^\/leagues\/([^/]+)(?:\/standings)?(?:\/gameweeks\/[^/]+)?\/?$/,
   );
   return match ? parseLeagueId(match[1]) : null;
 }

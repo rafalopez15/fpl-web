@@ -86,7 +86,7 @@ test("makes someone else's team yours when none is linked", async ({
   await expect(main(page).getByText("Is this your team?")).toHaveCount(0);
 });
 
-// The stand-in's gameweek 2 is current and not yet checked by FPL.
+// The stand-in's gameweek 3 is current and not yet checked by FPL.
 test("marks the gameweek's points live", async ({ page }) => {
   await page.goto("/teams/123456");
   const points = main(page).getByRole("definition").last();

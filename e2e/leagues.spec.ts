@@ -19,9 +19,6 @@ test("switches between a league's moves and standings", async ({ page }) => {
   await expect(
     views(page).getByRole("link", { name: "Standings" }),
   ).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("navigation", { name: "Gameweek" })).toHaveCount(
-    0,
-  );
 
   await views(page).getByRole("link", { name: "Moves" }).click();
   await expect(page).toHaveURL("/leagues/5508");
@@ -74,6 +71,78 @@ test("shows only the standings without a remembered team", async ({ page }) => {
   await expect(heading(page)).toHaveText("FPLDev");
   await expect(main(page).getByText("Your rank")).toHaveCount(0);
   await expect(main(page).locator("tr.your-row")).toHaveCount(0);
+});
+
+test("shows how the table moved from one gameweek to the next", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await context.addCookies([{ name: "team", value: "123456", url: baseURL }]);
+  await page.goto("/leagues/5514/standings");
+  const rows = main(page).getByRole("table").getByRole("row");
+  await expect(gameweekBar(page)).toContainText("Gameweek 3");
+  await expect(rows).toHaveText([
+    /Rank/,
+    /1, up 1 place\s*VARiables/,
+    /2, down 1 place\s*Expected Toulouse/,
+    /3, down 2 places\s*Level Pegging/,
+    /4\s*Started Late/,
+  ]);
+
+  // Ties share a rank, and a team created later comes last without one.
+  await gameweekBar(page).getByRole("link", { name: "Gameweek 2" }).click();
+  await expect(page).toHaveURL("/leagues/5514/standings/gameweeks/2");
+  await expect(page).toHaveTitle(
+    "Moving League standings after Gameweek 2 · FPL Social",
+  );
+  await expect(rows).toHaveText([
+    /Rank/,
+    /^1, up 2 places\s*Expected Toulouse\s*40\s*80$/,
+    /^1, up 1 place\s*Level Pegging\s*35\s*80$/,
+    /^3, down 2 places\s*VARiables, your team\s*20\s*70$/,
+    /^–\s*Started Late\s*–\s*–$/,
+  ]);
+  await expect(main(page).locator(".your-rank")).toHaveText("Your rank 3 of 3");
+  await expect(main(page).getByText("Updated")).toHaveCount(0);
+
+  await gameweekBar(page).getByRole("link", { name: "Gameweek 1" }).click();
+  await expect(page).toHaveURL("/leagues/5514/standings/gameweeks/1");
+  await expect(rows.nth(1)).toHaveText(/^1\s*VARiables/);
+  await expect(
+    gameweekBar(page).getByRole("link", { name: "Gameweek 0" }),
+  ).toHaveCount(0);
+
+  await page.goto("/leagues/5514/standings/gameweeks/3");
+  await expect(rows.nth(1)).toHaveText(/1, up 1 place\s*VARiables/);
+  await expect(main(page).getByText("Updated 5 min ago")).toBeVisible();
+});
+
+test("offers no gameweek before the league started", async ({ page }) => {
+  await page.goto("/leagues/5515/standings/gameweeks/2");
+  await expect(main(page).getByRole("row")).toHaveCount(3);
+  await expect(gameweekBar(page).getByRole("link")).toHaveCount(1);
+
+  await page.goto("/leagues/5515/standings/gameweeks/1");
+  await expect(page).toHaveURL("/leagues/5515/standings");
+});
+
+test("offers only today's table for a league over 50 teams", async ({
+  page,
+}) => {
+  await page.goto("/leagues/5510/standings/gameweeks/2");
+  await expect(page).toHaveURL("/leagues/5510/standings");
+  await expect(main(page)).toContainText("Showing the top 50 teams");
+  await expect(gameweekBar(page)).toHaveCount(0);
+});
+
+test("says when a past table isn't ready", async ({ page }) => {
+  await page.goto("/leagues/5512/standings/gameweeks/2");
+  await expect(heading(page)).toHaveText("Stuck League");
+  await expect(main(page)).toContainText(
+    "This gameweek's table isn't ready yet.",
+  );
+  await expect(main(page).getByRole("table")).toHaveCount(0);
 });
 
 test("opens a team's page from anywhere in its row", async ({ page }) => {
@@ -140,20 +209,38 @@ test("hides and shows transfers, one card or all", async ({ page }) => {
 test("steps back a gameweek and forward to the latest", async ({ page }) => {
   await page.goto(`/leagues/${FPLDEV}`);
   const stepper = page.getByRole("navigation", { name: "Gameweek" });
-  await expect(stepper).toContainText("Gameweek 2");
+  await expect(stepper).toContainText("Gameweek 3");
   await expect(stepper.getByRole("link")).toHaveCount(1);
-
-  await stepper.getByRole("link", { name: "Gameweek 1" }).click();
-  await expect(page).toHaveURL(`/leagues/${FPLDEV}/gameweeks/1`);
-  await expect(stepper).toContainText("Gameweek 1");
 
   await stepper.getByRole("link", { name: "Gameweek 2" }).click();
   await expect(page).toHaveURL(`/leagues/${FPLDEV}/gameweeks/2`);
   await expect(stepper).toContainText("Gameweek 2");
-  await expect(stepper.getByRole("link", { name: "Gameweek 3" })).toHaveCount(
+
+  await stepper.getByRole("link", { name: "Gameweek 3" }).click();
+  await expect(page).toHaveURL(`/leagues/${FPLDEV}/gameweeks/3`);
+  await expect(stepper).toContainText("Gameweek 3");
+  await expect(stepper.getByRole("link", { name: "Gameweek 4" })).toHaveCount(
     0,
   );
 });
+
+for (const path of ["/leagues/5514", "/leagues/5514/standings"]) {
+  test(`jumps to the latest gameweek on ${path}`, async ({ page }) => {
+    const latest = gameweekBar(page).getByRole("link", {
+      name: "Latest gameweek",
+    });
+    // One gameweek back, the next arrow does the same.
+    await page.goto(`${path}/gameweeks/2`);
+    await expect(gameweekBar(page)).toContainText("Gameweek 2");
+    await expect(latest).toHaveCount(0);
+
+    await page.goto(`${path}/gameweeks/1`);
+    await latest.click();
+    await expect(page).toHaveURL(`${path}/gameweeks/3`);
+    await expect(gameweekBar(page)).toContainText("Gameweek 3");
+    await expect(latest).toHaveCount(0);
+  });
+}
 
 test("shows each team's gameweek points and season total", async ({ page }) => {
   await page.goto(`/leagues/${FPLDEV}`);
@@ -162,7 +249,7 @@ test("shows each team's gameweek points and season total", async ({ page }) => {
   await expect(varTeam).toContainText("Total 140");
   await expect(gameweekBar(page)).not.toContainText("Live");
 
-  await page.goto(`/leagues/${FPLDEV}/gameweeks/1`);
+  await page.goto(`/leagues/${FPLDEV}/gameweeks/2`);
   await expect(card(page, "VARiables")).toContainText("47 pts");
   await expect(card(page, "Expected Toulouse")).toContainText("39 pts");
 });
@@ -170,11 +257,11 @@ test("shows each team's gameweek points and season total", async ({ page }) => {
 test("marks the gameweek live while points can change", async ({ page }) => {
   await page.goto(`/leagues/${LIVE}`);
   await expect(card(page, "Expected Toulouse")).toContainText("71 pts");
-  await expect(gameweekBar(page)).toContainText("Gameweek 2 Live");
+  await expect(gameweekBar(page)).toContainText("Gameweek 3 Live");
 
   // Only the latest gameweek's points can be live.
-  await gameweekBar(page).getByRole("link", { name: "Gameweek 1" }).click();
-  await expect(gameweekBar(page)).toContainText("Gameweek 1");
+  await gameweekBar(page).getByRole("link", { name: "Gameweek 2" }).click();
+  await expect(gameweekBar(page)).toContainText("Gameweek 2");
   await expect(gameweekBar(page)).not.toContainText("Live");
 });
 
@@ -345,7 +432,7 @@ test("updates the recent leagues on the way back through the header", async ({
 
 // A page asking whether more moves are in.
 const isCheck = (id: number) => (request: Request) =>
-  new URL(request.url()).pathname === `/leagues/${id}/gameweeks/2/progress`;
+  new URL(request.url()).pathname === `/leagues/${id}/gameweeks/3/progress`;
 
 // Counts the requests a page makes from now on.
 function count(page: Page, matches: (request: Request) => boolean) {
@@ -455,7 +542,7 @@ test("stops checking a new league that stays pending", async ({ page }) => {
 
 for (const [name, path] of [
   ["a pending league that isn't new", "/leagues/5513"],
-  ["a pending earlier gameweek", "/leagues/5512/gameweeks/1"],
+  ["a pending earlier gameweek", "/leagues/5512/gameweeks/2"],
 ]) {
   test(`promises nothing soon for ${name}`, async ({ page }) => {
     await page.clock.install();
