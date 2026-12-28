@@ -19,7 +19,7 @@
     "generate:api": "openapi-typescript ${FPLAPI_URL:-https://fpl-api-six.vercel.app}/openapi.json -o src/lib/fplapi/schema.d.ts"
   },
   "dependencies": {
-    "next": "16.5.1",
+    "next": "16.5.3",
     "openapi-fetch": "0.17.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
@@ -27,11 +27,11 @@
   "devDependencies": {
     "@playwright/test": "1.66.0",
     "@types/node": "26.6.12",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitest/coverage-v8": "5.1.2",
     "eslint": "10.17.0",
-    "eslint-config-next": "16.5.1",
+    "eslint-config-next": "16.5.3",
     "eslint-config-prettier": "10.2.0",
     "openapi-typescript": "7.13.0",
     "prettier": "3.10.2",
