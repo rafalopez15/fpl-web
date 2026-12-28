@@ -8,6 +8,7 @@ import {
   getLatestGameweek,
   getLiveGameweek,
   parseGameweek,
+  standingsPath,
 } from "@/lib/gameweeks";
 
 beforeEach(() => vi.stubEnv("FPLAPI_URL", "https://api.example"));
@@ -121,5 +122,11 @@ describe("canJumpToLatest", () => {
     expect(canJumpToLatest(15, 17)).toBe(true);
     expect(canJumpToLatest(16, 17)).toBe(false);
     expect(canJumpToLatest(17, 17)).toBe(false);
+  });
+});
+
+describe("standingsPath", () => {
+  it("is the league's standings for the gameweek", () => {
+    expect(standingsPath(5508, 3)).toBe("/leagues/5508/standings/gameweeks/3");
   });
 });

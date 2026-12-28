@@ -74,3 +74,8 @@ export function parseGameweek(raw: string): number | null {
 export function gameweekPath(leagueId: number, event: number): string {
   return `/leagues/${leagueId}/gameweeks/${event}`;
 }
+
+// A league's standings for one gameweek. /leagues/{id}/standings shows today's.
+export function standingsPath(leagueId: number, event: number): string {
+  return `/leagues/${leagueId}/standings/gameweeks/${event}`;
+}
