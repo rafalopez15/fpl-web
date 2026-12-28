@@ -53,7 +53,7 @@ export function pastStandingsNotice(past: PastStandings): string | null {
     case "ok":
       return null;
     case "pending":
-      return "This gameweek's table isn't ready yet. Check back in a few minutes.";
+      return "This gameweek's table isn't ready yet. Check back later.";
     case "too-big":
       return "Past standings need a league of 50 teams or fewer.";
     case "busy":

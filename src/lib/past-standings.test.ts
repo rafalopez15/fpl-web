@@ -102,7 +102,7 @@ describe("pastStandingsNotice", () => {
 
   it("says why there isn't one", () => {
     expect(pastStandingsNotice({ kind: "pending" })).toBe(
-      "This gameweek's table isn't ready yet. Check back in a few minutes.",
+      "This gameweek's table isn't ready yet. Check back later.",
     );
     expect(pastStandingsNotice({ kind: "too-big" })).toBe(
       "Past standings need a league of 50 teams or fewer.",
