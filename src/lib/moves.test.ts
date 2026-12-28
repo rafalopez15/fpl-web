@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { League } from "@/lib/leagues";
 import {
   ARRIVING,
+  ARRIVING_SOON,
   buildCards,
   chipLabel,
   collapseAllLabel,
@@ -113,6 +114,7 @@ describe("wording", () => {
 
   it("uses the decided wording for teams without moves", () => {
     expect(ARRIVING).toBe("Moves arriving within the hour");
+    expect(ARRIVING_SOON).toBe("Moves arriving");
     expect(NOT_PLAYING).toBe("Joined after this gameweek");
   });
 

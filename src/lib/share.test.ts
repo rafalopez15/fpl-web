@@ -83,7 +83,7 @@ describe("shareTiles", () => {
   });
   const ok = (pending: boolean, teams: TeamActivity[]): ActivityResult => ({
     kind: "ok",
-    activity: { league_id: 1, event: 11, pending, teams },
+    activity: { league_id: 1, event: 11, pending, new: false, teams },
   });
   const done = [
     team({

@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { fplapi } from "@/lib/fplapi/client";
 import type { components } from "@/lib/fplapi/schema";
+import { MOVES_DELAYED } from "@/lib/pending";
 
 export type LeagueActivity = components["schemas"]["LeagueActivityResponse"];
 
@@ -49,7 +50,7 @@ export function activityNotice(result: ActivityResult | null): string | null {
     result.activity.pending &&
     result.activity.teams.length === 0
   ) {
-    return "We're fetching this league's moves. Check back within the hour.";
+    return MOVES_DELAYED;
   }
   return null;
 }

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Request } from "@playwright/test";
 import { navigate } from "./navigate";
 
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
@@ -188,14 +188,23 @@ test("marks a team that joined after the gameweek", async ({ page }) => {
 });
 
 test("shows which teams' moves are still arriving", async ({ page }) => {
+  await page.clock.install();
   await page.goto(`/leagues/${ARRIVING}`);
   await expect(heading(page)).toHaveText("Still Arriving");
-  await expect(card(page, "Expected Toulouse")).toContainText(
-    "Moves arriving within the hour",
+  const waiting = card(page, "Expected Toulouse");
+  await expect(waiting).toContainText("Moves arriving");
+  await expect(waiting.locator(".blurred-moves")).toBeVisible();
+  await expect(waiting).not.toContainText("pts");
+  await expect(card(page, "VARiables").locator(".blurred-moves")).toHaveCount(
+    0,
   );
-  await expect(card(page, "Expected Toulouse")).not.toContainText("pts");
   await expect(card(page, "VARiables")).toContainText("1 transfer");
   await expect(main(page).getByText("Moves arriving")).toHaveCount(1);
+
+  // Plain text once the page stops checking for more.
+  await runOutOfChecks(page, ARRIVING);
+  await expect(waiting).toContainText("Moves arriving within the hour");
+  await expect(main(page).locator(".blurred-moves")).toHaveCount(0);
 });
 
 test("shows the top 50 of a league over 50 teams", async ({ page }) => {
@@ -333,3 +342,132 @@ test("updates the recent leagues on the way back through the header", async ({
     /Still Arriving/,
   ]);
 });
+
+// A page asking whether more moves are in.
+const isCheck = (id: number) => (request: Request) =>
+  new URL(request.url()).pathname === `/leagues/${id}/gameweeks/2/progress`;
+
+// Counts the requests a page makes from now on.
+function count(page: Page, matches: (request: Request) => boolean) {
+  const seen = { requests: 0 };
+  page.on("request", (r) => {
+    if (matches(r)) seen.requests += 1;
+  });
+  return seen;
+}
+
+async function runOutOfChecks(page: Page, id: number) {
+  const checks = count(page, isCheck(id));
+  await expect
+    .poll(
+      async () => {
+        await page.clock.runFor(12_000);
+        return checks.requests;
+      },
+      { intervals: [50], timeout: 20_000 },
+    )
+    .toBe(15);
+}
+
+// Lets checks run until the text shows.
+async function waitThroughChecks(page: Page, text: string) {
+  await expect(async () => {
+    await page.clock.runFor(12_000);
+    await expect(main(page).getByText(text)).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+}
+
+test("shows a new league's moves as they arrive, without reloading", async ({
+  page,
+  request,
+}, testInfo) => {
+  const id = 5700 + testInfo.parallelIndex;
+  const arrive = (teams: number) =>
+    request.post(`${STAND_IN}/arrived/${id}/${teams}`);
+  await arrive(0);
+  await page.clock.install();
+  await page.goto(`/leagues/${id}`);
+  const notice = main(page).getByText(/They'll show here in about a minute/);
+  await expect(notice).toBeVisible();
+
+  await arrive(1);
+  await waitThroughChecks(page, "Isak");
+  await expect(notice).toHaveCount(0);
+  await expect(main(page).getByText(/Moves arriving/)).toHaveCount(1);
+
+  await arrive(2);
+  await waitThroughChecks(page, "Palmer");
+  await expect(main(page).getByText(/Moves arriving/)).toHaveCount(0);
+
+  const checks = count(page, isCheck(id));
+  await page.clock.runFor(30_000);
+  expect(checks.requests).toBe(0);
+});
+
+test("keeps the moves on screen when a check fails, and tries again", async ({
+  page,
+  request,
+}, testInfo) => {
+  const id = 5750 + testInfo.parallelIndex;
+  const arrive = (teams: number) =>
+    request.post(`${STAND_IN}/arrived/${id}/${teams}`);
+  await arrive(1);
+  await page.clock.install();
+  await page.goto(`/leagues/${id}`);
+  await expect(main(page).getByText("Isak")).toBeVisible();
+
+  await request.post(`${STAND_IN}/failing/${id}`);
+  try {
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          new URL(r.url()).pathname.startsWith(`/leagues/${id}`) &&
+          r.request().headers()["next-router-prefetch"] === undefined,
+      ),
+      page.clock.runFor(12_000),
+    ]);
+    await response.finished();
+  } finally {
+    await request.delete(`${STAND_IN}/failing/${id}`);
+  }
+  await expect(main(page).getByText("Isak")).toBeVisible();
+
+  await arrive(2);
+  await waitThroughChecks(page, "Palmer");
+  await expect(main(page).getByText("Isak")).toBeVisible();
+});
+
+test("stops checking a new league that stays pending", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/leagues/5512");
+  const notice = main(page).getByText(/We're fetching this league's moves/);
+  await expect(notice).toContainText("in about a minute");
+  await expect(main(page).locator(".blurred-moves")).toHaveCount(2);
+
+  await runOutOfChecks(page, 5512);
+  await expect(notice).toContainText("Check back within the hour.");
+  await expect(main(page).locator(".blurred-moves")).toHaveCount(0);
+
+  const checks = count(page, isCheck(5512));
+  await page.clock.runFor(60_000);
+  expect(checks.requests).toBe(0);
+});
+
+for (const [name, path] of [
+  ["a pending league that isn't new", "/leagues/5513"],
+  ["a pending earlier gameweek", "/leagues/5512/gameweeks/1"],
+]) {
+  test(`promises nothing soon for ${name}`, async ({ page }) => {
+    await page.clock.install();
+    await page.goto(path);
+    await expect(
+      main(page).getByText(/Check back within the hour/),
+    ).toBeVisible();
+    await expect(main(page).locator(".blurred-moves")).toHaveCount(0);
+    const checks = count(page, (r) =>
+      new URL(r.url()).pathname.endsWith("/progress"),
+    );
+    await page.clock.runFor(30_000);
+    expect(checks.requests).toBe(0);
+  });
+}
