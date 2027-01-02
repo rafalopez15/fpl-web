@@ -23,12 +23,12 @@ const ChecksContext = createContext(0);
 // page with its error state, so it never refreshes without news.
 // Wraps the whole page, so the count carries on while teams arrive one by one.
 export function PendingMoves({
-  checkPath,
+  leagueId,
   teams,
   children,
 }: {
-  // The gameweek to check, or null when there's nothing to wait for.
-  checkPath: string | null;
+  // The league to check, or null when there's nothing to wait for.
+  leagueId: number | null;
   teams: number;
   children: ReactNode;
 }) {
@@ -36,12 +36,12 @@ export function PendingMoves({
   const [checks, setChecks] = useState(0);
 
   useEffect(() => {
-    if (checkPath === null || checks >= MAX_CHECKS) return;
+    if (leagueId === null || checks >= MAX_CHECKS) return;
     let cancelled = false;
     const hasNews = (progress: MovesProgress) =>
       !progress.arrivingSoon || progress.teams !== teams;
     const timer = setTimeout(async () => {
-      const progress = await checkProgress(checkPath);
+      const progress = await checkProgress(leagueId);
       if (cancelled) return;
       if (progress && hasNews(progress)) router.refresh();
       setChecks(checks + 1);
@@ -50,7 +50,7 @@ export function PendingMoves({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [checkPath, checks, router, teams]);
+  }, [leagueId, checks, router, teams]);
 
   return <ChecksContext value={checks}>{children}</ChecksContext>;
 }

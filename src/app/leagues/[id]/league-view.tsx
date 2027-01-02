@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { activityNotice, getActivity } from "@/lib/activity";
-import { gameweekPath, getDeadline } from "@/lib/gameweeks";
+import { activityNotice, getActivity, movesGameweek } from "@/lib/activity";
+import { getDeadline } from "@/lib/gameweeks";
 import { resolveLeaguePage } from "@/lib/league-page";
 import {
   ARRIVING,
@@ -31,19 +31,20 @@ import {
   CollapseProvider,
 } from "./collapse";
 import { ArrowDown, ArrowUp } from "@/components/icons";
-import { GameweekBar } from "./gameweek-bar";
+import { CurrentGameweekBar } from "./gameweek-bar";
 import { PendingMoves, PendingNotice, WhileChecking } from "./pending-moves";
 import { ShareButton } from "./share-button";
 import { ViewSwitch } from "./view-switch";
 
-// Shared by /leagues/[id] (the latest gameweek) and /leagues/[id]/gameweeks/[event].
-type Params = Promise<{ id: string; event?: string }>;
+type Params = Promise<{ id: string }>;
 
 export async function leagueMetadata(params: Params): Promise<Metadata> {
-  const { id, event } = await params;
-  const page = await resolveLeaguePage(id, event);
-  const title = shareTitle(page.league.name, page.event);
-  const description = shareDescription(page.league.name, page.event);
+  const { league, latest } = await resolveLeaguePage((await params).id);
+  // The title only needs the gameweek; the page itself reports a failure.
+  const result = await getActivity(league.id).catch(() => null);
+  const event = movesGameweek(result, latest);
+  const title = shareTitle(league.name, event);
+  const description = shareDescription(league.name, event);
   return {
     // Already names the site where it needs to; see shareTitle.
     title: { absolute: title },
@@ -62,40 +63,30 @@ export function LeagueView({ params }: { params: Params }) {
 }
 
 async function League({ params }: { params: Params }) {
-  const { id, event: rawEvent } = await params;
-  const { league, event, latest } = await resolveLeaguePage(id, rawEvent);
+  const { league, latest } = await resolveLeaguePage((await params).id);
+  const result = await getActivity(league.id);
+  if (result.kind === "league-not-found") notFound();
+  const event = movesGameweek(result, latest);
+  const deadline = event === null ? null : await getDeadline(event);
 
-  const [result, deadline] =
-    event === null
-      ? [null, null]
-      : await Promise.all([getActivity(league.id, event), getDeadline(event)]);
-  if (result?.kind === "league-not-found") notFound();
-  if (result?.kind === "gameweek-unavailable")
-    redirect(`/leagues/${league.id}`);
-
-  const activity = result?.kind === "ok" ? result.activity : null;
+  const activity = result.kind === "ok" ? result.activity : null;
   // Names are only worth fetching when there's a team to describe.
   const names = activity?.teams.length ? await getPlayerNames() : {};
   const cards = buildCards(league, activity, names);
   const notice = activityNotice(result);
   const progress = activity && movesProgress(activity);
-  // Earlier gameweeks fill in hourly, too slow to wait for.
-  const checking =
-    progress?.arrivingSoon === true && event !== null && event === latest;
+  const checking = progress?.arrivingSoon === true;
   const collapsible = cards.filter((c) => c.transfers.length > 0);
 
   return (
     <PendingMoves
-      checkPath={checking ? gameweekPath(league.id, event) : null}
+      leagueId={checking ? league.id : null}
       teams={progress?.teams ?? 0}
     >
       <CollapseProvider entries={collapsible.map((c) => c.entry)}>
-        {event !== null && latest !== null && (
-          <GameweekBar
-            path={(n) => gameweekPath(league.id, n)}
+        {event !== null && (
+          <CurrentGameweekBar
             event={event}
-            first={1}
-            latest={latest}
             deadline={deadline}
             live={cards.some((c) => c.live)}
           />

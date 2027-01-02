@@ -44,45 +44,20 @@ afterEach(() => {
 });
 
 describe("resolveLeaguePage", () => {
-  it("shows the latest gameweek by default", async () => {
+  it("is the league and the current gameweek", async () => {
     fplapi(current);
     await expect(resolveLeaguePage("5508")).resolves.toEqual({
       league,
-      event: 10,
       latest: 10,
     });
-  });
-
-  it("shows an earlier gameweek", async () => {
-    fplapi(current);
-    await expect(resolveLeaguePage("5508", "3")).resolves.toEqual({
-      league,
-      event: 3,
-      latest: 10,
-    });
-  });
-
-  it.each([
-    ["a future gameweek", "11"],
-    ["a gameweek that doesn't exist", "39"],
-    ["something that isn't a gameweek", "abc"],
-  ])("sends %s back to the latest", async (_, raw) => {
-    fplapi(current);
-    await expect(resolveLeaguePage("5508", raw)).rejects.toEqual(
-      redirectsTo("/leagues/5508"),
-    );
   });
 
   it("has no gameweek before the season", async () => {
     fplapi([{ id: 1, is_current: false }]);
     await expect(resolveLeaguePage("5508")).resolves.toEqual({
       league,
-      event: null,
       latest: null,
     });
-    await expect(resolveLeaguePage("5508", "1")).rejects.toEqual(
-      redirectsTo("/leagues/5508"),
-    );
   });
 
   it("is not found for a league fplAPI doesn't know", async () => {

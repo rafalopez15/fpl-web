@@ -1,6 +1,6 @@
 import { LeagueView, leagueMetadata } from "./league-view";
 
-// The league's latest gameweek. Earlier ones are at /leagues/[id]/gameweeks/[event].
+// The league's moves in the current gameweek.
 export function generateMetadata({ params }: PageProps<"/leagues/[id]">) {
   return leagueMetadata(params);
 }

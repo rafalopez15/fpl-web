@@ -11,16 +11,16 @@ export type ActivityResult =
   | { kind: "too-big" }
   // 429: fplAPI is tracking as many new leagues as it can for now.
   | { kind: "busy" }
-  // 404 for the gameweek: unknown, or its deadline hasn't passed.
-  | { kind: "gameweek-unavailable" }
+  // 404 for the gameweek: no deadline has passed yet.
+  | { kind: "season-not-started" }
   | { kind: "league-not-found" };
 
-// What each team in a league did in a gameweek, fetched once per request.
+// What each team in a league did in the current gameweek, fetched once per request.
 export const getActivity = cache(
-  async (leagueId: number, event: number): Promise<ActivityResult> => {
+  async (leagueId: number): Promise<ActivityResult> => {
     const { data, error, response } = await fplapi().GET(
       "/api/leagues/{league_id}/activity",
-      { params: { path: { league_id: leagueId }, query: { event } } },
+      { params: { path: { league_id: leagueId } } },
     );
     if (data) return { kind: "ok", activity: data };
     if (response.status === 422) return { kind: "too-big" };
@@ -29,7 +29,7 @@ export const getActivity = cache(
       const detail = (error as { detail?: unknown } | undefined)?.detail;
       return detail === "League not found"
         ? { kind: "league-not-found" }
-        : { kind: "gameweek-unavailable" };
+        : { kind: "season-not-started" };
     }
     throw new Error(
       `fplAPI returned ${response.status} for league ${leagueId}'s activity`,
@@ -37,10 +37,21 @@ export const getActivity = cache(
   },
 );
 
+// The gameweek the moves are for: fplAPI's when it sent some, since it moves on at the
+// deadline, before FPL marks the new gameweek current. Null before the season.
+export function movesGameweek(
+  result: ActivityResult | null,
+  latest: number | null,
+): number | null {
+  return result?.kind === "ok" ? result.activity.event : latest;
+}
+
 // The message above the standings when there are no moves to show for the league,
-// or null when there are. A null result means no gameweek has passed its deadline.
-export function activityNotice(result: ActivityResult | null): string | null {
-  if (result === null) return "The season hasn't started yet.";
+// or null when there are.
+export function activityNotice(result: ActivityResult): string | null {
+  if (result.kind === "season-not-started") {
+    return "The season hasn't started yet.";
+  }
   if (result.kind === "too-big") return "Leagues up to 50 teams for now.";
   if (result.kind === "busy") {
     return "Lots of leagues are being added right now. Try again in a few minutes.";
