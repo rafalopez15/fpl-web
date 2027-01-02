@@ -3,7 +3,6 @@ import { respond } from "../../test/respond";
 import {
   canJumpToLatest,
   formatDeadline,
-  gameweekPath,
   getDeadline,
   getLatestGameweek,
   getLiveGameweek,
@@ -51,10 +50,6 @@ describe("parseGameweek", () => {
 
   it.each(["0", "39", "100", "abc", "1.5", ""])("rejects %s", (raw) => {
     expect(parseGameweek(raw)).toBeNull();
-  });
-
-  it("builds a gameweek's path", () => {
-    expect(gameweekPath(5508, 10)).toBe("/leagues/5508/gameweeks/10");
   });
 });
 

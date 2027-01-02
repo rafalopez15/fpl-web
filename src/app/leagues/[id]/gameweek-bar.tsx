@@ -8,22 +8,19 @@ import {
   LIVE,
 } from "@/lib/gameweeks";
 
-// Steps through a league's gameweeks, on its moves and its standings.
+// Steps through the gameweeks of a league's standings.
 export function GameweekBar({
   path,
   event,
   first,
   latest,
   deadline,
-  live = false,
 }: {
   path: (event: number) => string;
   event: number;
   first: number;
   latest: number;
   deadline: string | null;
-  // Some team's points for the gameweek can still change.
-  live?: boolean;
 }) {
   return (
     <div className="gameweek-bar">
@@ -42,20 +39,7 @@ export function GameweekBar({
           </span>
         )}
         <div className="stepper-current" aria-current="page">
-          <span className="stepper-title">
-            Gameweek {event}
-            {/* Keeps "Gameweek 2 Live" three words for screen readers and copying. */}
-            {live && " "}
-            {live && (
-              <span className="pill live">
-                <span className="dot" aria-hidden="true" />
-                {LIVE}
-              </span>
-            )}
-          </span>
-          {deadline && (
-            <span className="muted small">{formatDeadline(deadline)}</span>
-          )}
+          <GameweekLabel event={event} deadline={deadline} />
         </div>
         {canJumpToLatest(event, latest) && (
           <Link
@@ -82,5 +66,56 @@ export function GameweekBar({
         )}
       </nav>
     </div>
+  );
+}
+
+// The current gameweek, on a league's moves: the same bar with nowhere to step.
+export function CurrentGameweekBar({
+  event,
+  deadline,
+  live,
+}: {
+  event: number;
+  deadline: string | null;
+  // Some team's points for the gameweek can still change.
+  live: boolean;
+}) {
+  return (
+    <div className="gameweek-bar">
+      <div className="stepper">
+        <div className="stepper-current">
+          <GameweekLabel event={event} deadline={deadline} live={live} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function GameweekLabel({
+  event,
+  deadline,
+  live = false,
+}: {
+  event: number;
+  deadline: string | null;
+  live?: boolean;
+}) {
+  return (
+    <>
+      <span className="stepper-title">
+        Gameweek {event}
+        {/* Keeps "Gameweek 2 Live" three words for screen readers and copying. */}
+        {live && " "}
+        {live && (
+          <span className="pill live">
+            <span className="dot" aria-hidden="true" />
+            {LIVE}
+          </span>
+        )}
+      </span>
+      {deadline && (
+        <span className="muted small">{formatDeadline(deadline)}</span>
+      )}
+    </>
   );
 }

@@ -5,45 +5,34 @@ import { firstGameweek } from "@/lib/past-standings";
 
 export type LeaguePage = {
   league: League;
-  // Null before the season's first deadline.
-  event: number | null;
+  // FPL's current gameweek. Null before the season's first deadline.
   latest: number | null;
 };
 
-// The league and gameweek a URL asks for. Without a gameweek it's the latest; an
-// unknown or future one goes back to the league's latest, since there's nothing to show.
-export async function resolveLeaguePage(
-  rawId: string,
-  rawEvent?: string,
-): Promise<LeaguePage> {
+// The league a URL asks for, and the current gameweek.
+export async function resolveLeaguePage(rawId: string): Promise<LeaguePage> {
   const [league, latest] = await Promise.all([
     findLeague(rawId),
     getLatestGameweek(),
   ]);
-  if (rawEvent === undefined) return { league, event: latest, latest };
-
-  const event = parseGameweek(rawEvent);
-  if (event === null || latest === null || event > latest) {
-    redirect(`/leagues/${league.id}`);
-  }
-  return { league, event, latest };
+  return { league, latest };
 }
 
 export type StandingsPage = LeaguePage & {
+  // The gameweek shown. Null before the season's first deadline.
+  event: number | null;
   // The earliest gameweek to switch to, or null when only today's table is offered.
   first: number | null;
 };
 
-// The same for the standings. A gameweek with no table, such as one before the league
-// started, goes back to today's.
+// The same for the standings, with the gameweek a URL asks for, or the latest without
+// one. A gameweek with no table, such as one before the league started, goes back to
+// today's.
 export async function resolveStandingsPage(
   rawId: string,
   rawEvent?: string,
 ): Promise<StandingsPage> {
-  const [league, latest] = await Promise.all([
-    findLeague(rawId),
-    getLatestGameweek(),
-  ]);
+  const { league, latest } = await resolveLeaguePage(rawId);
   const first = firstGameweek(league);
   if (rawEvent === undefined) return { league, event: latest, latest, first };
 

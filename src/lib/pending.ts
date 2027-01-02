@@ -35,10 +35,10 @@ export function movesProgress(
 // Asks the server for a league's progress. Null when it can't say, since the page
 // keeps what it shows and asks again.
 export async function checkProgress(
-  gameweekPath: string,
+  leagueId: number,
 ): Promise<MovesProgress | null> {
   try {
-    const response = await fetch(`${gameweekPath}/progress`, {
+    const response = await fetch(`/leagues/${leagueId}/progress`, {
       cache: "no-store",
       signal: AbortSignal.timeout(CHECK_MS),
     });

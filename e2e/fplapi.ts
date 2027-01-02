@@ -85,12 +85,6 @@ const teams: TeamActivity[] = [
   },
 ];
 
-// An earlier gameweek's final points, unlike the latest's.
-const earlierTeams: TeamActivity[] = [
-  { ...teams[0], points: 47 },
-  { ...teams[1], points: 39 },
-];
-
 // The gameweek in progress: one team's points are final, the other's still live.
 const liveTeams: TeamActivity[] = [
   teams[0],
@@ -195,8 +189,7 @@ const scenarios: Record<
       league(FPLDEV, "FPLDev", {
         new_entries: [{ entry: 30, entry_name: "Late Arrivals" }],
       }),
-    activity: (event) =>
-      activity(FPLDEV, event, event === CURRENT ? teams : earlierTeams),
+    activity: (event) => activity(FPLDEV, event, teams),
   },
   // One team's gameweek is in, the other's is still being fetched.
   [ARRIVING]: {
@@ -216,9 +209,7 @@ const scenarios: Record<
   // The gameweek is on, so one team's points are live.
   [LIVE]: {
     league: () => league(LIVE, "Live League"),
-    // Like fplAPI, only the latest gameweek's points are live.
-    activity: (event) =>
-      activity(LIVE, event, event === CURRENT ? liveTeams : earlierTeams),
+    activity: (event) => activity(LIVE, event, liveTeams),
   },
   // Over 50 teams: fplAPI sends the first 50 and won't track the league's moves.
   [BIG]: {
@@ -399,7 +390,7 @@ function route(method: string, path: string, query: URLSearchParams): Reply {
     return table?.(event) ?? past(Number(leaguePath[1]), event, [], true);
   }
   if (found) {
-    const event = Number(query.get("event"));
+    const event = Number(query.get("event") ?? CURRENT);
     return events.some((e) => e.id === event && e.id <= CURRENT)
       ? found.activity(event)
       : [404, { detail: "Gameweek not found" }];

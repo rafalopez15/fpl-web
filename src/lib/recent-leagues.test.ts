@@ -70,12 +70,11 @@ describe("visitedLeagueId", () => {
     ["/leagues/5508/", 5508],
     ["/leagues/5508/standings", 5508],
     ["/leagues/5508/standings/gameweeks/3", 5508],
-    ["/leagues/5508/gameweeks/3", 5508],
     ["/leagues", null],
     ["/leagues/abc", null],
     ["/leagues/0", null],
     ["/leagues/5508/opengraph-image", null],
-    ["/leagues/5508/gameweeks/3/opengraph-image", null],
+    ["/leagues/5508/progress", null],
     ["/teams/5508", null],
   ])("takes %s as league %s", (path, id) => {
     expect(visitedLeagueId(path)).toBe(id);

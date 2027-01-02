@@ -49,15 +49,13 @@ describe("movesProgress", () => {
 describe("checkProgress", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  const path = "/leagues/5508/gameweeks/2";
-
   it("returns the league's progress", async () => {
     const progress = { arrivingSoon: true, teams: 1 };
     const fetch = vi.fn(async () => Response.json(progress));
     vi.stubGlobal("fetch", fetch);
-    await expect(checkProgress(path)).resolves.toEqual(progress);
+    await expect(checkProgress(5508)).resolves.toEqual(progress);
     expect(fetch).toHaveBeenCalledWith(
-      `${path}/progress`,
+      "/leagues/5508/progress",
       expect.objectContaining({ cache: "no-store" }),
     );
   });
@@ -67,6 +65,6 @@ describe("checkProgress", () => {
     ["no connection", () => Promise.reject(new TypeError("Failed to fetch"))],
   ])("is null after %s", async (_, fetch) => {
     vi.stubGlobal("fetch", vi.fn(fetch));
-    await expect(checkProgress(path)).resolves.toBeNull();
+    await expect(checkProgress(5508)).resolves.toBeNull();
   });
 });

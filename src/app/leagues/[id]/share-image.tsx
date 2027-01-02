@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
-import { getActivity } from "@/lib/activity";
+import { getActivity, movesGameweek } from "@/lib/activity";
 import { resolveLeaguePage } from "@/lib/league-page";
 import {
   shareNameSize,
@@ -29,14 +29,12 @@ function loadFonts(): Promise<Buffer[]> {
   return fonts;
 }
 
-// The preview image for /leagues/[id] and /leagues/[id]/gameweeks/[event].
-export async function shareImage(rawId: string, rawEvent?: string) {
-  const { league, event } = await resolveLeaguePage(rawId, rawEvent);
+// The preview image for /leagues/[id].
+export async function shareImage(rawId: string) {
+  const { league, latest } = await resolveLeaguePage(rawId);
   // The image only needs the league; if activity fails, it goes without tiles.
-  const result =
-    event === null
-      ? null
-      : await getActivity(league.id, event).catch(() => null);
+  const result = await getActivity(league.id).catch(() => null);
+  const event = movesGameweek(result, latest);
   const tiles = shareTiles(result);
   const nameSize = shareNameSize(league.name);
   const [regular, bold] = await loadFonts();

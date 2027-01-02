@@ -176,6 +176,10 @@ const FLAKY = 5600;
 const gameweekBar = (page: Page) =>
   page.getByRole("navigation", { name: "Gameweek" });
 
+// On the moves, where the bar only names the gameweek.
+const currentGameweek = (page: Page) =>
+  page.locator(".gameweek-bar").filter({ visible: true });
+
 const card = (page: Page, team: string | RegExp) =>
   main(page).getByRole("listitem").filter({ hasText: team });
 
@@ -206,63 +210,52 @@ test("hides and shows transfers, one card or all", async ({ page }) => {
   await expect(saka).toBeVisible();
 });
 
-test("steps back a gameweek and forward to the latest", async ({ page }) => {
+test("shows only the current gameweek's moves", async ({ page }) => {
   await page.goto(`/leagues/${FPLDEV}`);
-  const stepper = page.getByRole("navigation", { name: "Gameweek" });
-  await expect(stepper).toContainText("Gameweek 3");
-  await expect(stepper.getByRole("link")).toHaveCount(1);
-
-  await stepper.getByRole("link", { name: "Gameweek 2" }).click();
-  await expect(page).toHaveURL(`/leagues/${FPLDEV}/gameweeks/2`);
-  await expect(stepper).toContainText("Gameweek 2");
-
-  await stepper.getByRole("link", { name: "Gameweek 3" }).click();
-  await expect(page).toHaveURL(`/leagues/${FPLDEV}/gameweeks/3`);
-  await expect(stepper).toContainText("Gameweek 3");
-  await expect(stepper.getByRole("link", { name: "Gameweek 4" })).toHaveCount(
-    0,
-  );
+  await expect(currentGameweek(page)).toContainText("Gameweek 3");
+  await expect(currentGameweek(page).getByRole("link")).toHaveCount(0);
+  await expect(gameweekBar(page)).toHaveCount(0);
 });
 
-for (const path of ["/leagues/5514", "/leagues/5514/standings"]) {
-  test(`jumps to the latest gameweek on ${path}`, async ({ page }) => {
-    const latest = gameweekBar(page).getByRole("link", {
-      name: "Latest gameweek",
-    });
-    // One gameweek back, the next arrow does the same.
-    await page.goto(`${path}/gameweeks/2`);
-    await expect(gameweekBar(page)).toContainText("Gameweek 2");
-    await expect(latest).toHaveCount(0);
-
-    await page.goto(`${path}/gameweeks/1`);
-    await latest.click();
-    await expect(page).toHaveURL(`${path}/gameweeks/3`);
-    await expect(gameweekBar(page)).toContainText("Gameweek 3");
-    await expect(latest).toHaveCount(0);
+// Links shared when moves had earlier gameweeks.
+for (const event of ["2", "3", "abc"]) {
+  test(`opens the league from an old link to gameweek ${event}`, async ({
+    page,
+  }) => {
+    await page.goto(`/leagues/${FPLDEV}/gameweeks/${event}`);
+    await expect(page).toHaveURL(`/leagues/${FPLDEV}`);
+    await expect(currentGameweek(page)).toContainText("Gameweek 3");
   });
 }
+
+test("jumps to the latest gameweek", async ({ page }) => {
+  const latest = gameweekBar(page).getByRole("link", {
+    name: "Latest gameweek",
+  });
+  // One gameweek back, the next arrow does the same.
+  await page.goto("/leagues/5514/standings/gameweeks/2");
+  await expect(gameweekBar(page)).toContainText("Gameweek 2");
+  await expect(latest).toHaveCount(0);
+
+  await page.goto("/leagues/5514/standings/gameweeks/1");
+  await latest.click();
+  await expect(page).toHaveURL("/leagues/5514/standings/gameweeks/3");
+  await expect(gameweekBar(page)).toContainText("Gameweek 3");
+  await expect(latest).toHaveCount(0);
+});
 
 test("shows each team's gameweek points and season total", async ({ page }) => {
   await page.goto(`/leagues/${FPLDEV}`);
   const varTeam = card(page, "VARiables");
   await expect(varTeam).toContainText("64 pts");
   await expect(varTeam).toContainText("Total 140");
-  await expect(gameweekBar(page)).not.toContainText("Live");
-
-  await page.goto(`/leagues/${FPLDEV}/gameweeks/2`);
-  await expect(card(page, "VARiables")).toContainText("47 pts");
-  await expect(card(page, "Expected Toulouse")).toContainText("39 pts");
+  await expect(currentGameweek(page)).not.toContainText("Live");
 });
 
 test("marks the gameweek live while points can change", async ({ page }) => {
   await page.goto(`/leagues/${LIVE}`);
   await expect(card(page, "Expected Toulouse")).toContainText("71 pts");
-  await expect(gameweekBar(page)).toContainText("Gameweek 3 Live");
-
-  // Only the latest gameweek's points can be live.
-  await gameweekBar(page).getByRole("link", { name: "Gameweek 2" }).click();
-  await expect(gameweekBar(page)).toContainText("Gameweek 2");
-  await expect(gameweekBar(page)).not.toContainText("Live");
+  await expect(currentGameweek(page)).toContainText("Gameweek 3 Live");
 });
 
 test("marks a team that joined after the gameweek", async ({ page }) => {
@@ -432,7 +425,7 @@ test("updates the recent leagues on the way back through the header", async ({
 
 // A page asking whether more moves are in.
 const isCheck = (id: number) => (request: Request) =>
-  new URL(request.url()).pathname === `/leagues/${id}/gameweeks/3/progress`;
+  new URL(request.url()).pathname === `/leagues/${id}/progress`;
 
 // Counts the requests a page makes from now on.
 function count(page: Page, matches: (request: Request) => boolean) {
@@ -540,21 +533,16 @@ test("stops checking a new league that stays pending", async ({ page }) => {
   expect(checks.requests).toBe(0);
 });
 
-for (const [name, path] of [
-  ["a pending league that isn't new", "/leagues/5513"],
-  ["a pending earlier gameweek", "/leagues/5512/gameweeks/2"],
-]) {
-  test(`promises nothing soon for ${name}`, async ({ page }) => {
-    await page.clock.install();
-    await page.goto(path);
-    await expect(
-      main(page).getByText(/Check back within the hour/),
-    ).toBeVisible();
-    await expect(main(page).locator(".blurred-moves")).toHaveCount(0);
-    const checks = count(page, (r) =>
-      new URL(r.url()).pathname.endsWith("/progress"),
-    );
-    await page.clock.runFor(30_000);
-    expect(checks.requests).toBe(0);
-  });
-}
+test("promises nothing soon for a pending league that isn't new", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/leagues/5513");
+  await expect(
+    main(page).getByText(/Check back within the hour/),
+  ).toBeVisible();
+  await expect(main(page).locator(".blurred-moves")).toHaveCount(0);
+  const checks = count(page, isCheck(5513));
+  await page.clock.runFor(30_000);
+  expect(checks.requests).toBe(0);
+});
