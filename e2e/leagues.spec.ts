@@ -228,6 +228,19 @@ for (const event of ["2", "3", "abc"]) {
   });
 }
 
+test("serves the league's share image from an old gameweek's address", async ({
+  request,
+}) => {
+  const response = await request.get(
+    `/leagues/${FPLDEV}/gameweeks/2/opengraph-image`,
+  );
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toBe("image/png");
+  expect(new URL(response.url()).pathname).toBe(
+    `/leagues/${FPLDEV}/opengraph-image`,
+  );
+});
+
 test("jumps to the latest gameweek", async ({ page }) => {
   const latest = gameweekBar(page).getByRole("link", {
     name: "Latest gameweek",

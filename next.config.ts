@@ -14,6 +14,11 @@ const nextConfig: NextConfig = {
       destination: "/leagues/:id",
       permanent: false,
     },
+    {
+      source: "/leagues/:id/gameweeks/:event/opengraph-image",
+      destination: "/leagues/:id/opengraph-image",
+      permanent: false,
+    },
   ],
 };
 
